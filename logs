@@ -1,0 +1,322 @@
+{"ts": "2026-11-12T02:28:36.054240+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Database schema initialized and verified (/data/data/com.termux/files/home/pyrmethus_conversations.db)"}
+{"ts": "2026-11-12T02:28:36.441998+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM API connectivity verified (/v1/models OK)"}
+{"ts": "2026-11-12T02:28:37.872127+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM warmup finished in 1.4s (nvidia/nemotron-3.5-super-vl-120b-a12b)"}
+{"ts": "2026-11-12T02:28:39.475448+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Pyrmethus v4.0.0 listening on http://127.0.0.1:5001"}
+{"ts": "2026-11-12T02:29:04.616703+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Signal 15 received — shutting down gracefully..."}
+{"ts": "2026-11-12T02:29:04.626906+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Server stopped"}
+{"ts": "2026-11-12T02:30:00.317102+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Database schema initialized and verified (/data/data/com.termux/files/home/pyrmethus_conversations.db)"}
+{"ts": "2026-11-12T02:30:00.862537+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM API connectivity verified (/v1/models OK)"}
+{"ts": "2026-11-12T02:30:01.448243+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM warmup finished in 0.6s (nvidia/nemotron-3.5-super-vl-120b-a12b)"}
+{"ts": "2026-11-12T02:30:03.458082+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Pyrmethus v4.0.0 listening on http://127.0.0.1:5001"}
+{"ts": "2026-11-12T02:30:13.351160+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Signal 15 received — shutting down gracefully..."}
+{"ts": "2026-11-12T02:30:13.355119+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Server stopped"}
+{"ts": "2026-11-12T02:31:38.296228+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Database schema initialized and verified (/data/data/com.termux/files/home/pyrmethus_conversations.db)"}
+{"ts": "2026-11-12T02:31:38.671323+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM API connectivity verified (/v1/models OK)"}
+{"ts": "2026-11-12T02:31:39.322416+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM warmup finished in 0.6s (nvidia/nemotron-3.5-super-vl-120b-a12b)"}
+{"ts": "2026-11-12T02:31:41.251740+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Pyrmethus v4.0.0 listening on http://127.0.0.1:5001"}
+{"ts": "2026-11-12T03:26:49.909844+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794454009893-9900", "msg": "Ignored stale message from Jaimee (age: 774s)"}
+{"ts": "2026-11-12T03:26:49.920473+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794454009893-9900", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (28.3ms)"}
+{"ts": "2026-11-12T03:41:25.163644+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794454884017-db47", "msg": "Reply sent to 'Mr. Anderson' in 1095ms: working on something, text u in a bit"}
+{"ts": "2026-11-12T03:41:25.194070+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794454884017-db47", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1175.1ms)"}
+{"ts": "2026-11-12T04:27:01.332639+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from mentallyspammed@gmail.com (age: 442s)"}
+{"ts": "2026-11-12T04:27:01.337505+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from mentallyspammed@gmail.com (age: 442s)"}
+{"ts": "2026-11-12T04:27:01.339738+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (32.6ms)"}
+{"ts": "2026-11-12T04:27:01.345940+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (26.2ms)"}
+{"ts": "2026-11-12T05:08:08.132584+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794460085689-0e98", "msg": "Reply sent to 'AltsDaddy' in 2015ms: i can't hear u lol, talk soon"}
+{"ts": "2026-11-12T05:08:08.152956+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794460085689-0e98", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2171.3ms)"}
+{"ts": "2026-11-12T07:55:22.644108+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794470121247-e198", "msg": "Reply sent to 'Bitone Great' in 1369ms: might be a nice long if you're patient 🤙"}
+{"ts": "2026-11-12T07:55:22.669854+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794470121247-e198", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1423.9ms)"}
+{"ts": "2026-11-12T08:42:21.424836+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472940619-a331", "msg": "Reply sent to 'Jim' in 778ms: barely. what's up?"}
+{"ts": "2026-11-12T08:42:21.463016+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472940619-a331", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (841.9ms)"}
+{"ts": "2026-11-12T08:42:40.722761+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472959703-c34f", "msg": "Reply sent to 'Jim' in 1016ms: nothing much. just riding around stl. you?"}
+{"ts": "2026-11-12T08:42:40.729230+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472959703-c34f", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1024.8ms)"}
+{"ts": "2026-11-12T08:42:42.885924+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472961854-9bbf", "msg": "Reply sent to 'Jim' in 1027ms: yeah still down. you coming?"}
+{"ts": "2026-11-12T08:42:42.896811+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472961854-9bbf", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1040.4ms)"}
+{"ts": "2026-11-12T08:42:47.794276+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472964044-867e", "msg": "Reply sent to 'Jim' in 3734ms: insane. what you looking at?"}
+{"ts": "2026-11-12T08:42:47.803321+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472964044-867e", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3757.9ms)"}
+{"ts": "2026-11-12T08:43:08.337641+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472969023-494e", "msg": "Reply sent to 'Jim' in 19310ms: nah, i'm not sending money."}
+{"ts": "2026-11-12T08:43:08.355812+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472969023-494e", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (19329.7ms)"}
+{"ts": "2026-11-12T08:43:10.328777+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472989552-81bc", "msg": "Reply sent to 'Jim' in 769ms: yeah. what's up?"}
+{"ts": "2026-11-12T08:43:10.340476+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472989552-81bc", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (786.1ms)"}
+{"ts": "2026-11-12T08:43:22.326216+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472998480-18d3", "msg": "Reply sent to 'Jim' in 3843ms: nah, at home. you?"}
+{"ts": "2026-11-12T08:43:22.342107+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794472998480-18d3", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3858.6ms)"}
+{"ts": "2026-11-12T08:43:24.156188+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473003463-1906", "msg": "Reply sent to 'Jim' in 691ms: i don't work nights. why?"}
+{"ts": "2026-11-12T08:43:24.160857+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473003463-1906", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (696.8ms)"}
+{"ts": "2026-11-12T08:43:25.280164+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473005271-0d71", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:43:25.283202+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473005271-0d71", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (10.1ms)"}
+{"ts": "2026-11-12T08:43:26.677881+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473006674-b5e2", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:43:26.679269+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473006674-b5e2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.6ms)"}
+{"ts": "2026-11-12T08:43:27.987221+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473007984-6ad2", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:43:27.989316+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473007984-6ad2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.1ms)"}
+{"ts": "2026-11-12T08:43:35.144427+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473015140-8df0", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.6ms)"}
+{"ts": "2026-11-12T08:46:07.167600+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473166259-5033", "msg": "Reply sent to 'Jim' in 905ms: what's up?"}
+{"ts": "2026-11-12T08:46:07.179438+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473166259-5033", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (919.3ms)"}
+{"ts": "2026-11-12T08:46:08.413335+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473167700-9498", "msg": "Reply sent to 'Jim' in 710ms: probably just riding around, maybe catch a cardinals game. you?"}
+{"ts": "2026-11-12T08:46:08.420125+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473167700-9498", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (719.0ms)"}
+{"ts": "2026-11-12T08:46:09.950257+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473168939-40c2", "msg": "Reply sent to 'Jim' in 1007ms: maybe. which one?"}
+{"ts": "2026-11-12T08:46:09.956001+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473168939-40c2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1015.2ms)"}
+{"ts": "2026-11-12T08:46:11.427045+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473170487-5a03", "msg": "Reply sent to 'Jim' in 910ms: looks like it's pumping rn"}
+{"ts": "2026-11-12T08:46:11.454238+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473170487-5a03", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (964.3ms)"}
+{"ts": "2026-11-12T08:46:13.019547+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473172050-004f", "msg": "Reply sent to 'Jim' in 966ms: nah, can't do that"}
+{"ts": "2026-11-12T08:46:13.027063+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473172050-004f", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (975.6ms)"}
+{"ts": "2026-11-12T08:46:14.275161+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473173553-98c5", "msg": "Reply sent to 'Jim' in 719ms: naw, not mad. just can't lend money"}
+{"ts": "2026-11-12T08:46:14.283970+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473173553-98c5", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (729.8ms)"}
+{"ts": "2026-11-12T08:46:15.682975+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473174805-5dbd", "msg": "Reply sent to 'Jim' in 875ms: no"}
+{"ts": "2026-11-12T08:46:15.687144+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473174805-5dbd", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (880.7ms)"}
+{"ts": "2026-11-12T08:46:17.238622+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473176203-139b", "msg": "Reply sent to 'Jim' in 1032ms: gm"}
+{"ts": "2026-11-12T08:46:17.242267+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473176203-139b", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1038.3ms)"}
+{"ts": "2026-11-12T08:46:17.783572+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473177775-9e5e", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:17.785563+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473177775-9e5e", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (8.9ms)"}
+{"ts": "2026-11-12T08:46:18.319977+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473178317-9589", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:18.321806+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473178317-9589", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3.5ms)"}
+{"ts": "2026-11-12T08:46:18.854024+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473178851-3e8e", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:18.856086+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473178851-3e8e", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3.8ms)"}
+{"ts": "2026-11-12T08:46:19.382618+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473179380-de0a", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:19.383901+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473179380-de0a", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.6ms)"}
+{"ts": "2026-11-12T08:46:19.910517+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473179907-74b2", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:19.912601+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473179907-74b2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3.4ms)"}
+{"ts": "2026-11-12T08:46:20.442644+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473180439-9263", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:20.444500+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473180439-9263", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.6ms)"}
+{"ts": "2026-11-12T08:46:20.971250+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473180967-4d3a", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:20.973805+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473180967-4d3a", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (5.2ms)"}
+{"ts": "2026-11-12T08:46:21.498682+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473181494-f4ca", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:21.500732+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473181494-f4ca", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (5.3ms)"}
+{"ts": "2026-11-12T08:46:22.028586+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473182025-518c", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:22.030526+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473182025-518c", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.6ms)"}
+{"ts": "2026-11-12T08:46:22.557622+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473182553-83d1", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:22.559890+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473182553-83d1", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.7ms)"}
+{"ts": "2026-11-12T08:46:23.099109+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473183097-b44c", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:23.100309+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473183097-b44c", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.3ms)"}
+{"ts": "2026-11-12T08:46:23.625414+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473183623-d71f", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:46:23.627653+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473183623-d71f", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.5ms)"}
+{"ts": "2026-11-12T08:48:51.230576+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473330427-79f9", "msg": "Reply sent to 'Jim' in 797ms: yeah still got it"}
+{"ts": "2026-11-12T08:48:51.246803+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473330427-79f9", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (817.5ms)"}
+{"ts": "2026-11-12T08:48:52.022925+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473331273-773e", "msg": "Reply sent to 'Jim' in 744ms: it's solid, fast chain"}
+{"ts": "2026-11-12T08:48:52.039032+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473331273-773e", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (762.6ms)"}
+{"ts": "2026-11-12T08:48:53.658235+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473332083-fb1f", "msg": "Reply sent to 'Jim' in 1572ms: hit up the arch or get toasted ravioli"}
+{"ts": "2026-11-12T08:48:53.672378+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473332083-fb1f", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1587.7ms)"}
+{"ts": "2026-11-12T08:48:54.517227+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473333703-0ea0", "msg": "Reply sent to 'Jim' in 809ms: can't right now"}
+{"ts": "2026-11-12T08:48:54.524833+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473333703-0ea0", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (820.9ms)"}
+{"ts": "2026-11-12T08:48:55.699129+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473334551-6477", "msg": "Reply sent to 'Jim' in 1144ms: im up"}
+{"ts": "2026-11-12T08:48:55.709262+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473334551-6477", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1156.4ms)"}
+{"ts": "2026-11-12T08:48:56.366719+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473335727-b8ad", "msg": "Reply sent to 'Jim' in 637ms: facts"}
+{"ts": "2026-11-12T08:48:56.370454+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473335727-b8ad", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (642.3ms)"}
+{"ts": "2026-11-12T08:48:57.320420+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473336391-2741", "msg": "Reply sent to 'Jim' in 925ms: nope"}
+{"ts": "2026-11-12T08:48:57.324507+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473336391-2741", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (932.3ms)"}
+{"ts": "2026-11-12T08:48:57.997069+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473337339-cb6c", "msg": "Reply sent to 'Jim' in 656ms: no"}
+{"ts": "2026-11-12T08:48:58.001240+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473337339-cb6c", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (660.6ms)"}
+{"ts": "2026-11-12T08:48:58.026547+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473338022-d4cd", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:48:58.029374+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473338022-d4cd", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (5.0ms)"}
+{"ts": "2026-11-12T08:48:58.050560+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473338048-35e4", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:48:58.051818+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473338048-35e4", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.9ms)"}
+{"ts": "2026-11-12T08:48:58.069422+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473338065-c819", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:48:58.071478+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473338065-c819", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (5.3ms)"}
+{"ts": "2026-11-12T08:48:58.086800+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473338083-14a9", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:48:58.089700+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473338083-14a9", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.1ms)"}
+{"ts": "2026-11-12T08:50:04.323204+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473404320-2487", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:50:04.324391+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473404320-2487", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.9ms)"}
+{"ts": "2026-11-12T08:50:04.338396+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473404336-e9b2", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:50:04.339414+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473404336-e9b2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.2ms)"}
+{"ts": "2026-11-12T08:50:04.352910+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473404351-9715", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:50:04.354121+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473404351-9715", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.3ms)"}
+{"ts": "2026-11-12T08:50:04.368120+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473404366-f979", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:50:04.369542+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473404366-f979", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.7ms)"}
+{"ts": "2026-11-12T08:50:11.295794+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473410457-31d2", "msg": "Reply sent to 'Jim2' in 836ms: almost 3am. why you up so late?"}
+{"ts": "2026-11-12T08:50:11.301693+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473410457-31d2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (843.5ms)"}
+{"ts": "2026-11-12T08:50:11.981094+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473411315-1114", "msg": "Reply sent to 'Jim2' in 663ms: yeah born and raised. you?"}
+{"ts": "2026-11-12T08:50:11.986025+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473411315-1114", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (668.4ms)"}
+{"ts": "2026-11-12T08:50:12.747526+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473412003-55e9", "msg": "Reply sent to 'Jim2' in 742ms: told you. stl weather be wildin."}
+{"ts": "2026-11-12T08:50:12.750190+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473412003-55e9", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (746.0ms)"}
+{"ts": "2026-11-12T08:50:13.454307+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473412764-8b9d", "msg": "Reply sent to 'Jim2' in 688ms: bet"}
+{"ts": "2026-11-12T08:50:13.457834+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473412764-8b9d", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (693.0ms)"}
+{"ts": "2026-11-12T08:52:42.510472+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Stopped stale instance on port 5001 (PID 26180)"}
+{"ts": "2026-11-12T08:52:42.512072+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Signal 15 received — shutting down gracefully..."}
+{"ts": "2026-11-12T08:52:42.542221+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Server stopped"}
+{"ts": "2026-11-12T08:52:43.417283+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Database schema initialized and verified (/data/data/com.termux/files/home/pyrmethus_conversations.db)"}
+{"ts": "2026-11-12T08:52:43.670324+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM API connectivity verified (/v1/models OK)"}
+{"ts": "2026-11-12T08:52:44.125574+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM warmup finished in 0.4s (nvidia/nemotron-3.5-super-vl-120b-a12b)"}
+{"ts": "2026-11-12T08:52:45.315914+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Pyrmethus v4.0.0 listening on http://127.0.0.1:5001"}
+{"ts": "2026-11-12T08:53:21.810872+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473601049-3781", "msg": "Reply sent to 'Jim' in 547ms: sup"}
+{"ts": "2026-11-12T08:53:21.817207+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473601049-3781", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (767.9ms)"}
+{"ts": "2026-11-12T08:53:23.037313+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473601829-08e4", "msg": "Reply sent to 'Jim' in 1195ms: nothing much"}
+{"ts": "2026-11-12T08:53:23.052150+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473601829-08e4", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1221.9ms)"}
+{"ts": "2026-11-12T08:53:23.853972+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473603107-9919", "msg": "Reply sent to 'Jim' in 744ms: idk maybe"}
+{"ts": "2026-11-12T08:53:23.857826+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473603107-9919", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (749.6ms)"}
+{"ts": "2026-11-12T08:53:24.528512+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473603875-b646", "msg": "Reply sent to 'Jim' in 651ms: pumping"}
+{"ts": "2026-11-12T08:53:24.531899+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473603875-b646", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (656.3ms)"}
+{"ts": "2026-11-12T08:53:25.104018+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473604545-acd4", "msg": "Reply sent to 'Jim' in 556ms: no"}
+{"ts": "2026-11-12T08:53:25.107979+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473604545-acd4", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (561.8ms)"}
+{"ts": "2026-11-12T08:53:25.850892+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473605122-3c95", "msg": "Reply sent to 'Jim' in 725ms: naw"}
+{"ts": "2026-11-12T08:53:25.860072+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473605122-3c95", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (735.5ms)"}
+{"ts": "2026-11-12T08:53:26.537532+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473605879-5866", "msg": "Reply sent to 'Jim' in 655ms: no"}
+{"ts": "2026-11-12T08:53:26.541013+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473605879-5866", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (661.1ms)"}
+{"ts": "2026-11-12T08:53:27.310586+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473606559-2506", "msg": "Reply sent to 'Jim' in 749ms: gm"}
+{"ts": "2026-11-12T08:53:27.314301+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473606559-2506", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (754.3ms)"}
+{"ts": "2026-11-12T08:53:27.328539+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607326-c439", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.329883+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607326-c439", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.9ms)"}
+{"ts": "2026-11-12T08:53:27.344619+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607342-aeb5", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.345828+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607342-aeb5", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.5ms)"}
+{"ts": "2026-11-12T08:53:27.360090+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607358-a7a8", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.361469+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607358-a7a8", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.3ms)"}
+{"ts": "2026-11-12T08:53:27.383346+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607380-8d71", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.384736+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607380-8d71", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3.7ms)"}
+{"ts": "2026-11-12T08:53:27.407161+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607403-2a7b", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.409622+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607403-2a7b", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.3ms)"}
+{"ts": "2026-11-12T08:53:27.427357+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607425-1878", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.428450+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607425-1878", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.3ms)"}
+{"ts": "2026-11-12T08:53:27.446280+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607442-3e53", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.449219+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607442-3e53", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.9ms)"}
+{"ts": "2026-11-12T08:53:27.463568+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607461-8807", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.464658+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607461-8807", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.1ms)"}
+{"ts": "2026-11-12T08:53:27.479101+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607477-457a", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.480155+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607477-457a", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.4ms)"}
+{"ts": "2026-11-12T08:53:27.493363+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607491-fc37", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.494476+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607491-fc37", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.5ms)"}
+{"ts": "2026-11-12T08:53:27.507410+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607504-4176", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.510149+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607504-4176", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (4.1ms)"}
+{"ts": "2026-11-12T08:53:27.523552+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473607521-2483", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:53:27.525860+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473607521-2483", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3.1ms)"}
+{"ts": "2026-11-12T08:54:53.348012+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693346-2c99", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.348812+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693346-2c99", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (2.3ms)"}
+{"ts": "2026-11-12T08:54:53.359277+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693357-c966", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.359976+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693357-c966", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.7ms)"}
+{"ts": "2026-11-12T08:54:53.368855+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693367-7555", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.369613+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693367-7555", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.6ms)"}
+{"ts": "2026-11-12T08:54:53.379218+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693378-f588", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.379856+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693378-f588", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.6ms)"}
+{"ts": "2026-11-12T08:54:53.389306+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693388-979c", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.390032+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693388-979c", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.7ms)"}
+{"ts": "2026-11-12T08:54:53.398941+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693397-6428", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.399888+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693397-6428", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.6ms)"}
+{"ts": "2026-11-12T08:54:53.408700+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693407-e795", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.409743+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693407-e795", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.9ms)"}
+{"ts": "2026-11-12T08:54:53.418136+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693416-b949", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.418885+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693416-b949", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.6ms)"}
+{"ts": "2026-11-12T08:54:53.427395+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693426-821a", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.428389+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693426-821a", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.8ms)"}
+{"ts": "2026-11-12T08:54:53.438522+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693437-a22f", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.439331+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693437-a22f", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.7ms)"}
+{"ts": "2026-11-12T08:54:53.448652+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693447-1dc2", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.449689+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693447-1dc2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.8ms)"}
+{"ts": "2026-11-12T08:54:53.458971+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473693457-a547", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:54:53.459817+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473693457-a547", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1.8ms)"}
+{"ts": "2026-11-12T08:55:47.878348+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473747029-86a3", "msg": "Reply sent to 'Jim' in 822ms: yeah"}
+{"ts": "2026-11-12T08:55:47.908076+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473747029-86a3", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (878.5ms)"}
+{"ts": "2026-11-12T08:55:48.847659+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473747934-3439", "msg": "Reply sent to 'Jim' in 911ms: fast but outages suck"}
+{"ts": "2026-11-12T08:55:48.874384+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473747934-3439", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (939.5ms)"}
+{"ts": "2026-11-12T08:55:50.166879+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473748981-4096", "msg": "Reply sent to 'Jim' in 1183ms: hit the arch or something"}
+{"ts": "2026-11-12T08:55:50.171275+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473748981-4096", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1188.9ms)"}
+{"ts": "2026-11-12T08:55:51.532342+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473750188-e841", "msg": "Reply sent to 'Jim' in 1316ms: cant rn"}
+{"ts": "2026-11-12T08:55:51.562884+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473750188-e841", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1373.7ms)"}
+{"ts": "2026-11-12T08:55:53.272332+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473751703-d3ff", "msg": "Reply sent to 'Jim' in 1543ms: im asleep lol"}
+{"ts": "2026-11-12T08:55:53.276504+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473751703-d3ff", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1571.8ms)"}
+{"ts": "2026-11-12T08:55:54.108577+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473753320-0e2a", "msg": "Reply sent to 'Jim' in 783ms: fr"}
+{"ts": "2026-11-12T08:55:54.116807+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473753320-0e2a", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (792.4ms)"}
+{"ts": "2026-11-12T08:55:56.109049+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473754157-3916", "msg": "Reply sent to 'Jim' in 1950ms: kinda"}
+{"ts": "2026-11-12T08:55:56.148110+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473754157-3916", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1990.2ms)"}
+{"ts": "2026-11-12T08:55:56.931353+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Termux notification circuit breaker tripped! Pausing for 5m. Reason: Termux:API command timed out"}
+{"ts": "2026-11-12T08:55:57.342845+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473756242-fcd4", "msg": "Reply sent to 'Jim' in 1094ms: nah"}
+{"ts": "2026-11-12T08:55:57.360056+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473756242-fcd4", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1114.9ms)"}
+{"ts": "2026-11-12T08:55:57.580137+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473757511-0300", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:55:57.619328+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473757511-0300", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (69.0ms)"}
+{"ts": "2026-11-12T08:55:57.901609+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473757871-f6e2", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:55:57.906415+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473757871-f6e2", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (41.5ms)"}
+{"ts": "2026-11-12T08:55:58.222754+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473758216-0357", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:55:58.235355+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473758216-0357", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (7.8ms)"}
+{"ts": "2026-11-12T08:55:58.334422+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794473758331-6240", "msg": "SELF-LOOP GUARD: reply budget exceeded for sender='Jim'"}
+{"ts": "2026-11-12T08:55:58.335838+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473758331-6240", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (3.7ms)"}
+{"ts": "2026-11-12T08:56:06.044401+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Termux notification circuit breaker tripped! Pausing for 5m. Reason: Termux:API command timed out"}
+{"ts": "2026-11-12T08:56:17.078972+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473776311-2129", "msg": "Reply sent to 'Jim2' in 752ms: still like 3am. you good?"}
+{"ts": "2026-11-12T08:56:17.091330+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473776311-2129", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (778.5ms)"}
+{"ts": "2026-11-12T08:56:17.891224+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473777127-45c0", "msg": "Reply sent to 'Jim2' in 762ms: yeah stl born and raised. why you asking again?"}
+{"ts": "2026-11-12T08:56:17.896328+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473777127-45c0", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (768.4ms)"}
+{"ts": "2026-11-12T08:56:18.714845+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473777919-3705", "msg": "Reply sent to 'Jim2' in 792ms: right? stl can't make up its mind."}
+{"ts": "2026-11-12T08:56:18.733386+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473777919-3705", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (812.6ms)"}
+{"ts": "2026-11-12T08:56:19.933577+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473778863-930d", "msg": "Reply sent to 'Jim2' in 1066ms: bet"}
+{"ts": "2026-11-12T08:56:19.959832+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794473778863-930d", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1091.2ms)"}
+{"ts": "2026-11-12T09:59:11.017983+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794477549555-415f", "msg": "Reply sent to 'Bitone Great' in 1416ms: oversold, could bounce 🤙"}
+{"ts": "2026-11-12T09:59:11.107547+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794477549555-415f", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1552.6ms)"}
+{"ts": "2026-11-12T12:22:08.253031+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794486127312-9308", "msg": "Reply sent to 'AltsDaddy' in 921ms: $PROPS still holding strong 💪"}
+{"ts": "2026-11-12T12:22:08.268435+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794486127312-9308", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (956.3ms)"}
+{"ts": "2026-11-12T12:22:11.289130+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Termux notification circuit breaker tripped! Pausing for 5m. Reason: Termux:API command timed out"}
+{"ts": "2026-11-12T13:06:21.164774+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794488781070-e171", "msg": "Ignored stale message from Mr. Anderson (age: 562s)"}
+{"ts": "2026-11-12T13:06:21.185219+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794488781070-e171", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (106.4ms)"}
+{"ts": "2026-11-12T13:59:03.058633+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from jeremiahish@gmail.com (age: 376s)"}
+{"ts": "2026-11-12T13:59:03.065601+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from jeremiahish@gmail.com (age: 376s)"}
+{"ts": "2026-11-12T13:59:03.068678+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (63.3ms)"}
+{"ts": "2026-11-12T13:59:03.077328+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (71.2ms)"}
+{"ts": "2026-11-12T14:06:31.070803+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794492389953-5715", "msg": "Reply sent to 'Bitone Great' in 1059ms: short looks clean 🤙"}
+{"ts": "2026-11-12T14:06:31.113737+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794492389953-5715", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1159.8ms)"}
+{"ts": "2026-11-12T14:51:29.877313+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794495083581-93e3", "msg": "NIM call failed on 'nvidia/nemotron-3.5-super-vl-120b-a12b' (attempt 1/3): NIM connection error: HTTPSConnectionPool(host='integrate.api.nvidia.com', port=443): Max retries exceeded with url: /v1/chat/completions (Caused by NameResolutionError(\"HTTPSConnection(host='integrate.api.nvidia.com', port=443): Failed to resolve 'integrate.api.nvidia.com' ([Errno 7] No address associated with hostname)\")). Retrying in 1.0s..."}
+{"ts": "2026-11-12T14:51:36.924949+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "1794495083581-93e3", "msg": "NIM call failed on 'nvidia/nemotron-3.5-super-vl-120b-a12b' (attempt 2/3): NIM connection error: HTTPSConnectionPool(host='integrate.api.nvidia.com', port=443): Max retries exceeded with url: /v1/chat/completions (Caused by NameResolutionError(\"HTTPSConnection(host='integrate.api.nvidia.com', port=443): Failed to resolve 'integrate.api.nvidia.com' ([Errno 7] No address associated with hostname)\")). Retrying in 1.6s..."}
+{"ts": "2026-11-12T14:52:10.034594+00:00", "level": "ERROR", "logger": "pyrmethus", "request_id": "1794495083581-93e3", "msg": "Failed to process message with LLM: NIM timed out after 24.1s"}
+{"ts": "2026-11-12T14:52:10.046493+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794495083581-93e3", "msg": "Reply sent to 'AltsDaddy' in 46452ms: yo gimme a sec"}
+{"ts": "2026-11-12T14:52:10.067286+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794495083581-93e3", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (46486.0ms)"}
+{"ts": "2026-11-12T14:52:51.803232+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794495169876-aa7c", "msg": "Reply sent to 'InsiderFinance' in 1921ms: hold on one min"}
+{"ts": "2026-11-12T14:52:51.809668+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794495169876-aa7c", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1932.3ms)"}
+{"ts": "2026-11-12T15:03:42.258592+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794495816661-f5bc", "msg": "Reply sent to 'JANE' in 5589ms: saw it. looks fire. what's the move?"}
+{"ts": "2026-11-12T15:03:42.279583+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794495816661-f5bc", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (5617.3ms)"}
+{"ts": "2026-11-12T15:33:49.294042+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794497627820-0b53", "msg": "Reply sent to 'InsiderFinance' in 1311ms: hold on one min"}
+{"ts": "2026-11-12T15:33:49.378198+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794497627820-0b53", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1549.4ms)"}
+{"ts": "2026-11-12T16:55:13.752519+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Stopped stale instance on port 5001 (PID 2675)"}
+{"ts": "2026-11-12T16:55:13.794312+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Signal 15 received — shutting down gracefully..."}
+{"ts": "2026-11-12T16:55:13.926941+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Server stopped"}
+{"ts": "2026-11-12T16:55:14.614941+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Database schema initialized and verified (/data/data/com.termux/files/home/pyrmethus_conversations.db)"}
+{"ts": "2026-11-12T16:55:15.214204+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM API connectivity verified (/v1/models OK)"}
+{"ts": "2026-11-12T16:55:15.906804+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "NVIDIA NIM warmup finished in 0.7s (nvidia/nemotron-3.5-super-vl-120b-a12b)"}
+{"ts": "2026-11-12T16:55:18.025101+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Pyrmethus v4.0.0 listening on http://127.0.0.1:5001"}
+{"ts": "2026-11-12T16:55:31.026483+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794502529866-d048", "msg": "Reply sent to 'InsiderFinance' in 1146ms: hold on one min"}
+{"ts": "2026-11-12T16:55:31.038869+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794502529866-d048", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1171.4ms)"}
+{"ts": "2026-11-12T16:55:39.892155+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794502539066-99e8", "msg": "Reply sent to 'Jim' in 824ms: yo"}
+{"ts": "2026-11-12T16:55:39.896438+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794502539066-99e8", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (829.6ms)"}
+{"ts": "2026-11-12T18:29:59.140582+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794508198181-cbe6", "msg": "Reply sent to 'Mr. Anderson' in 943ms: working on something, text u in a bit"}
+{"ts": "2026-11-12T18:29:59.157889+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794508198181-cbe6", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (976.4ms)"}
+{"ts": "2026-11-12T18:53:44.710212+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "message_id", "msg": "NIM call failed on 'nvidia/nemotron-3.5-super-vl-120b-a12b' (attempt 1/3): NIM HTTP 503: {\"error\": {\"message\": \"content safety screening is temporarily unavailable\"}}. Retrying in 1.0s..."}
+{"ts": "2026-11-12T18:53:51.872245+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Reply sent to 'jeremiahish@gmail.com' in 10835ms: weird seeing leonard looney on my dropbox. did i sign up for something under that name?"}
+{"ts": "2026-11-12T18:53:51.903391+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (10877.7ms)"}
+{"ts": "2026-11-12T18:53:51.923312+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (10941.6ms)"}
+{"ts": "2026-11-12T20:03:30.941718+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794513809592-d022", "msg": "Reply sent to 'InsiderFinance' in 1302ms: hold on one min"}
+{"ts": "2026-11-12T20:03:31.066154+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794513809592-d022", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1472.9ms)"}
+{"ts": "2026-11-12T20:03:34.003458+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Termux notification circuit breaker tripped! Pausing for 5m. Reason: Termux:API command timed out"}
+{"ts": "2026-11-12T20:09:14.155819+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794514152623-8530", "msg": "Reply sent to 'jc💕' in 1502ms: cause you wanted to see what the fuss was about lol. worth it?"}
+{"ts": "2026-11-12T20:09:14.223338+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794514152623-8530", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1591.4ms)"}
+{"ts": "2026-11-12T20:20:56.686400+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794514854921-7a12", "msg": "Reply sent to 'Bitone Great' in 1735ms: oversold bounce incoming? 🤙"}
+{"ts": "2026-11-12T20:20:56.737295+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794514854921-7a12", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1814.1ms)"}
+{"ts": "2026-11-12T20:34:58.773376+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Reply sent to 'jeremiahish@gmail.com' in 1208ms: sketchy as hell. dont open that pdf, cali address looks fake."}
+{"ts": "2026-11-12T20:34:58.805104+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1260.2ms)"}
+{"ts": "2026-11-12T20:34:58.814028+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1260.4ms)"}
+{"ts": "2026-11-12T20:35:01.850176+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Termux notification circuit breaker tripped! Pausing for 5m. Reason: Termux:API command timed out"}
+{"ts": "2026-11-14T16:44:19.902801+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Stopped stale instance on port 5001 (PID 15452)"}
+{"ts": "2026-11-14T16:44:20.927589+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Database schema initialized and verified (/data/data/com.termux/files/home/pyrmethus_conversations.db)"}
+{"ts": "2026-11-14T16:44:25.621643+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Could not connect to NVIDIA NIM on startup: HTTPSConnectionPool(host='integrate.api.nvidia.com', port=443): Max retries exceeded with url: /v1/models (Caused by NewConnectionError(\"HTTPSConnection(host='integrate.api.nvidia.com', port=443): Failed to establish a new connection: [Errno 113] No route to host\"))"}
+{"ts": "2026-11-14T16:44:25.631001+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Port 5001 is busy — attempting to reclaim it..."}
+{"ts": "2026-11-14T16:44:25.832177+00:00", "level": "WARNING", "logger": "pyrmethus", "request_id": "system", "msg": "Port 5001 still busy — using 5002 instead"}
+{"ts": "2026-11-14T16:44:28.846706+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "system", "msg": "Pyrmethus v4.0.0 listening on http://127.0.0.1:5002"}
+{"ts": "2026-11-14T16:50:46.155182+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from jeremiahdryden@hotmail.com (age: 2559s)"}
+{"ts": "2026-11-14T16:50:46.178446+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (64.1ms)"}
+{"ts": "2026-11-14T16:52:34.816025+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from mentallyspammed@gmail.com (age: 74061s)"}
+{"ts": "2026-11-14T16:52:34.861594+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from mentallyspammed@gmail.com (age: 72139s)"}
+{"ts": "2026-11-14T16:52:34.863407+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (55.3ms)"}
+{"ts": "2026-11-14T16:52:34.870396+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (99.3ms)"}
+{"ts": "2026-11-14T17:05:33.734966+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794675932624-2807", "msg": "Reply sent to 'MrBeast' in 1095ms: bet, i'll peep it"}
+{"ts": "2026-11-14T17:05:33.757770+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794675932624-2807", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1133.6ms)"}
+{"ts": "2026-11-14T18:05:52.272271+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794679550787-7c93", "msg": "Reply sent to 'CryptoCharts' in 1462ms: lol doge still here huh"}
+{"ts": "2026-11-14T18:05:52.303175+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794679550787-7c93", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1515.3ms)"}
+{"ts": "2026-11-14T18:06:21.519113+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from jeremiahish@gmail.com (age: 64957s)"}
+{"ts": "2026-11-14T18:06:21.525064+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (9.8ms)"}
+{"ts": "2026-11-14T18:06:21.772067+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from jeremiahish@gmail.com (age: 70364s)"}
+{"ts": "2026-11-14T18:06:21.775474+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (5.9ms)"}
+{"ts": "2026-11-14T18:06:22.331176+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Reply sent to 'jeremiahish@gmail.com' in 979ms: week 46 already? november flying. you see the btc numbers in there?"}
+{"ts": "2026-11-14T18:06:22.357047+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1017.4ms)"}
+{"ts": "2026-11-14T18:42:53.921920+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794681773906-5769", "msg": "Ignored stale message from Sam Vale (age: 891s)"}
+{"ts": "2026-11-14T18:42:53.927222+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794681773906-5769", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (20.2ms)"}
+{"ts": "2026-11-14T20:13:13.140075+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "Ignored stale message from jeremiahish@gmail.com (age: 560s)"}
+{"ts": "2026-11-14T20:13:13.146714+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "message_id", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (17.4ms)"}
+{"ts": "2026-11-14T20:16:16.087224+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794687376072-e845", "msg": "Ignored stale message from CryptoCharts (age: 898s)"}
+{"ts": "2026-11-14T20:16:16.091974+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794687376072-e845", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (19.5ms)"}
+{"ts": "2026-11-14T21:34:28.085158+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794692068069-6cb7", "msg": "Ignored stale message from Mr. Anderson (age: 1133s)"}
+{"ts": "2026-11-14T21:34:28.098789+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794692068069-6cb7", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (27.8ms)"}
+{"ts": "2026-11-14T21:53:01.941178+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794693180652-b5e5", "msg": "Reply sent to 'David Gokhshtein' in 1268ms: i'm watching it closely. don't want to buy the top of a fakeout before we actually bottom out. let the structure confirm, then we load up."}
+{"ts": "2026-11-14T21:53:01.966675+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794693180652-b5e5", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (1312.5ms)"}
+{"ts": "2026-11-14T22:08:56.451694+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794694136447-1552", "msg": "Ignored stale message from Mr. Anderson (age: 542s)"}
+{"ts": "2026-11-14T22:08:56.455168+00:00", "level": "INFO", "logger": "pyrmethus", "request_id": "1794694136447-1552", "msg": "POST /pyrmethus_autoreply_webhook -> 200 (5.9ms)"}

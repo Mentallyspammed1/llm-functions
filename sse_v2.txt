@@ -1,0 +1,6 @@
+event: endpoint
+data: /messages?sessionId=118ded07-1cad-4bc3-b9f1-34574e51f8b3
+
+event: message
+data: {"result":{"content":[{"type":"text","text":"SSE streaming works!"}]},"jsonrpc":"2.0","id":1}
+

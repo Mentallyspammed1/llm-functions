@@ -346,9 +346,12 @@ def _coerce(section: Dict[str, Any], key: str, caster, default, minimum=None, ma
 
     v4.0: a typo'd YAML value (e.g. temperature: "warm") must never crash boot.
     """
+    if not isinstance(section, dict):
+        print(Fore.YELLOW + f"[WARN] config section is not a mapping ({type(section).__name__}), using defaults for {key!r}")
+        return default
     try:
         value = caster(section.get(key, default))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
         print(Fore.YELLOW + f"[WARN] config value {key!r}={section.get(key)!r} is invalid — using {default!r}")
         value = default
     if minimum is not None and value < minimum:

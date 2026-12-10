@@ -65,6 +65,7 @@ import sys
 import tarfile
 import tempfile
 import textwrap
+import queue
 import threading
 import time
 import urllib.error
@@ -376,6 +377,24 @@ _cache_size_bytes = 0
 CACHE_MAX_BYTES = 32 * 1024 * 1024
 CACHE_MAX_ENTRY_BYTES = 1024 * 1024
 _cache_counters = {"hits": 0, "misses": 0, "evictions": 0, "sets": 0}
+
+# ---------------------------------------------------------------------------
+# SSE transport state
+# ---------------------------------------------------------------------------
+_sse_clients_lock = threading.Lock()
+_sse_clients: Dict[str, queue.Queue] = {}
+
+def _sse_send(client_id: str, payload: str) -> bool:
+    """Push an SSE-formatted message to a connected client."""
+    with _sse_clients_lock:
+        q = _sse_clients.get(client_id)
+    if q is None:
+        return False
+    try:
+        q.put_nowait(payload)
+        return True
+    except queue.Full:
+        return False
 
 
 def _cache_key(*parts: Any) -> str:
@@ -8616,6 +8635,54 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/") or "/"
+
+        # --- SSE stream endpoint -------------------------------------------
+        if path == "/sse":
+            if not self._check_auth():
+                self._deny()
+                return
+            client_id = str(uuid.uuid4())
+            q: queue.Queue = queue.Queue(maxsize=100)
+            with _sse_clients_lock:
+                _sse_clients[client_id] = q
+
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache, no-transform")
+            self.send_header("Connection", "keep-alive")
+            self.send_header("X-Accel-Buffering", "no")
+            self._set_cors()
+            self.end_headers()
+
+            # MCP SSE handshake: tell the client where to POST messages
+            try:
+                self.wfile.write(
+                    f"event: endpoint\ndata: /messages?client_id={client_id}\n\n".encode()
+                )
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                with _sse_clients_lock:
+                    _sse_clients.pop(client_id, None)
+                return
+
+            # Keep-alive loop; blocks this handler thread until client disconnects
+            try:
+                while True:
+                    try:
+                        message = q.get(timeout=25.0)
+                        self.wfile.write(message.encode("utf-8"))
+                        self.wfile.flush()
+                    except queue.Empty:
+                        # heartbeat comment so proxies don't drop the idle connection
+                        self.wfile.write(b": heartbeat\n\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                with _sse_clients_lock:
+                    _sse_clients.pop(client_id, None)
+            return
+
         if path in ("/health", "/healthz", "/ping"):
             self._json(200, json.loads(health_check()))
             return
@@ -8659,6 +8726,62 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(raw.decode("utf-8"))
         except Exception as exc:
             self._json(400, {"error": f"invalid JSON: {exc}"})
+            return
+
+        # --- SSE message ingestion ----------------------------------------
+        path = self.path.split("?")[0].rstrip("/") or "/"
+        if path == "/messages":
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            client_id = (query.get("client_id") or [None])[0]
+
+            func_name = None
+            args = {}
+            if isinstance(payload, dict):
+                tool_info = payload.get("tool") or payload.get("function") or payload.get("call")
+                if isinstance(tool_info, dict):
+                    func_name = tool_info.get("func") or tool_info.get("name")
+                    args = tool_info.get("args") or tool_info.get("arguments") or {}
+                elif isinstance(tool_info, str):
+                    func_name = tool_info
+                    args = payload.get("args") or payload.get("arguments") or {}
+                if not func_name:
+                    func_name = payload.get("func") or payload.get("name") or payload.get("action")
+                    args = args or payload.get("args") or payload.get("arguments") or {}
+                if isinstance(args, str):
+                    with contextlib.suppress(Exception):
+                        args = json.loads(args)
+                if isinstance(args, dict):
+                    args = {k: v for k, v in args.items()
+                            if k not in {"jsonrpc", "id", "method", "params", "func",
+                                         "tool", "name", "action", "args", "arguments"}
+                            or k in TOOL_SCHEMAS.get(str(func_name), {})}
+
+            if not func_name or func_name not in TOOL_MAP:
+                if client_id:
+                    _sse_send(client_id,
+                        f"event: error\ndata: {json.dumps({'error': f'unknown tool {func_name}'})}\n\n")
+                self._json(400 if not client_id else 202,
+                           {"error": f"unknown tool '{func_name}'"})
+                return
+
+            log.info("SSE tool call: %s", func_name)
+            result_text = call_tool(func_name, args)
+            try:
+                result_obj = json.loads(result_text)
+            except Exception:
+                result_obj = {"result": result_text}
+
+            sse_payload = f"event: message\ndata: {json.dumps(result_obj, ensure_ascii=False)}\n\n"
+            if client_id:
+                if _sse_send(client_id, sse_payload):
+                    self._json(202, {"accepted": True, "client_id": client_id})
+                else:
+                    self._json(404, {"error": "SSE client not found or disconnected"})
+            else:
+                # No client_id: fall back to plain JSON response
+                is_error = (isinstance(result_obj, dict)
+                            and (bool(result_obj.get("error")) or result_obj.get("ok") is False))
+                self._json(200 if not is_error else 400, result_obj)
             return
 
         is_rpc = isinstance(payload, dict) and payload.get("jsonrpc") == "2.0"

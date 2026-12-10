@@ -1,0 +1,3 @@
+event: endpoint
+data: /messages?sessionId=79d5fba7-c669-4f37-b642-a6ccf849298f
+
