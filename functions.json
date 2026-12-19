@@ -308,7 +308,31 @@
         },
         "rate_limit": {
           "type": "number",
-          "description": "Max requests per second (0 = unlimited, default: 0)"
+          "description": "Max requests per second (0 = unlimited, default: 1)"
+        },
+        "retry_delay": {
+          "type": "number",
+          "description": "Base delay between retries in seconds (default: 5)"
+        },
+        "download_timeout": {
+          "type": "integer",
+          "description": "Per-download timeout in seconds (default: 30)"
+        },
+        "user_agent": {
+          "type": "string",
+          "description": "Custom User-Agent header string"
+        },
+        "include_domains": {
+          "type": "string",
+          "description": "Comma-separated domains to include (filter)"
+        },
+        "exclude_domains": {
+          "type": "string",
+          "description": "Comma-separated domains to exclude (filter)"
+        },
+        "cache_dir": {
+          "type": "string",
+          "description": "Custom cache directory (default: ~/.cache/brave_search)"
         },
         "download": {
           "type": "boolean",
@@ -329,6 +353,10 @@
         "verbose": {
           "type": "boolean",
           "description": "Enable detailed debug logging"
+        },
+        "schema": {
+          "type": "boolean",
+          "description": "Print JSON Tool Schema for LLM registration and exit"
         }
       },
       "required": [
@@ -7398,13 +7426,29 @@
   },
   {
     "name": "find_port",
-    "description": "Find process on port.",
+    "description": "Find the process(es) using a given TCP/UDP port (fixes EADDRINUSE).",
     "parameters": {
       "type": "object",
       "properties": {
         "port": {
           "type": "integer",
-          "description": "The port number to look up"
+          "description": "Port number (1-65535)"
+        },
+        "protocol": {
+          "type": "string",
+          "description": "tcp | udp | all  (default: all)"
+        },
+        "pretty": {
+          "type": "boolean",
+          "description": "Force neon boxed human UI on stderr"
+        },
+        "no_color": {
+          "type": "boolean",
+          "description": "Disable ANSI"
+        },
+        "verbose": {
+          "type": "boolean",
+          "description": "Show raw lsof lines"
         }
       },
       "required": [

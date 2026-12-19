@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.3",
+    "@modelcontextprotocol/server-memory": "^2.2.3",
     "express": "^4.21.2"
   }
 }
