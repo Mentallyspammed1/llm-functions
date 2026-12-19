@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 set -e
 
 # @env LLM_OUTPUT=/dev/fd/1 The output path
@@ -12,7 +12,7 @@ fs_create() {
     "$ROOT_DIR/utils/guard_path.sh" "$argc_path" "Create '$argc_path'?"
     mkdir -p "$(dirname "$argc_path")"
     printf "%s" "$argc_contents" > "$argc_path"
-    echo "File created: $argc_path" >>> "$LLM_OUTPUT"1
+    echo "File created: $argc_path" > "$LLM_OUTPUT"
 }
 
 # See more details at https://github.com/sigoden/argc

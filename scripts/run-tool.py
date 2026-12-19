@@ -107,6 +107,8 @@ def parse_argv(this_file_name: str) -> Tuple[str, str]:
             "Usage: ./run-tool.py <tool-name> <tool-data>",
             EXIT_INVALID_INPUT,
         )
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", tool_name):
+        raise ToolError("Invalid tool name", EXIT_INVALID_INPUT)
 
     return tool_name, tool_data
 
@@ -123,7 +125,7 @@ def parse_raw_data(data: str) -> Dict[str, Any]:
         parsed = json.loads(data)
     except json.JSONDecodeError as exc:
         raise ToolError(
-            f"Invalid JSON data: {exc} (raw data: {data!r})",
+            f"Invalid JSON data: {exc}",
             EXIT_INVALID_INPUT,
         ) from exc
 
@@ -186,6 +188,10 @@ def load_env(file_path: str) -> None:
 
                 key, _, val = line.partition("=")
                 key = key.strip()
+                if key.startswith("export "):
+                    key = key[7:].strip()
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+                    continue
                 val = val.strip()
 
                 if (
@@ -195,7 +201,7 @@ def load_env(file_path: str) -> None:
                 ):
                     val = val[1:-1]
 
-                if key and key not in os.environ:
+                if key not in os.environ:
                     os.environ[key] = val
 
     except (FileNotFoundError, PermissionError, OSError):

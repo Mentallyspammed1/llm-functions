@@ -183,7 +183,7 @@ DEFAULT_CONFIG = {
     },
     'nim': {
         'api_base': os.environ.get('NIM_BASE_URL', 'https://integrate.api.nvidia.com/v1'),
-        'api_key': os.environ.get('NVIDIA_API_KEY', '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'),
+        'api_key': os.environ.get('NVIDIA_API_KEY', ''),
         'model': os.environ.get('NEMOTRON_MODEL', 'nvidia/nemotron-3.5-super-vl-120b-a12b'),
         'fallback_models': ['nvidia/nemotron-3.5-lightning-30b-a3b'],
         'timeout': 30,
@@ -422,7 +422,7 @@ def load_config() -> dict:
     if not isinstance(nim.get('fallback_models'), list):
         nim['fallback_models'] = []
     if not nim.get('api_key'):
-        nim['api_key'] = os.environ.get('NVIDIA_API_KEY', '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')
+        nim['api_key'] = os.environ.get('NVIDIA_API_KEY', '')
     if not nim.get('api_base'):
         nim['api_base'] = os.environ.get('NIM_BASE_URL', 'https://integrate.api.nvidia.com/v1')
     if not nim.get('model'):

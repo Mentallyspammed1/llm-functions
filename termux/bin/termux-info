@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 echo "=== Termux Information ==="
 echo "Termux version: $(termux-info | grep 'Termux version' || echo 'unknown')"
 echo "Android version: $(getprop ro.build.version.release)"

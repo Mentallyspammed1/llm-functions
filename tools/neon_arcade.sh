@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 
 # ------------------------------------------------------------
 # neon_arcade.sh – arcade‑style neon output

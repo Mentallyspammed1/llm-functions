@@ -1,2 +1,4 @@
-export TELEGRAM_BOT_TOKEN="8811508626:AAG4Ii7bN6X_qUqdAzq4GsdpkDmbmsYAw-0"
-export TELEGRAM_CHAT_ID="1864234012"
+#!/usr/bin/env bash
+# Load Telegram credentials only from the caller environment.
+: "${TELEGRAM_BOT_TOKEN:?Set TELEGRAM_BOT_TOKEN in the environment}"
+export TELEGRAM_BOT_TOKEN

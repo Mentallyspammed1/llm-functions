@@ -11,7 +11,6 @@
 }
 {
   "key": "api_keys",
-  "value": "{\"BYBIT_API_KEY\":\"qqnukht65yDsP1r79t\",\"BYBIT_API_SECRET\":\"bcM965FGtrPyDGivezYnScPoSUwKqXyiak4X\"}",
   "type": "context",
   "session": "default",
   "tags": [

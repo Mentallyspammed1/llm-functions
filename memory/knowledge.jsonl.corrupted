@@ -51,4 +51,3 @@
   ],
   "timestamp": "2026-05-14T04:05:52+00:00"
 }
-{"id": "id_55a313decdde", "key": "NVIDIA_API_KEY", "value": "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", "type": "knowledge", "session": "default", "tags": ["api", "nvidia"], "importance": 10, "access_count": 0, "created_at": "2026-08-02T00:33:43.537978Z", "timestamp": "2026-08-02T00:33:43.537978Z", "last_accessed_at": "2026-08-02T00:33:43.537978Z", "ttl": null, "expires_at": null, "metadata": {}}

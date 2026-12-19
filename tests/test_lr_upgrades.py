@@ -2,7 +2,7 @@
 """Regression tests for the lr.py v4.0 upgrade pass.
 
 Everything here is offline: the webhook pipeline is exercised through Flask's
-test client with `query_ollama` stubbed, and the pure helpers are called
+test client with `query_nim` stubbed, and the pure helpers are called
 directly. Each test pins a behaviour that was broken, missing or inconsistent
 in v3.7.3, plus the wire-compatibility guarantees the AutoReply app relies on.
 
@@ -81,7 +81,7 @@ class WebhookSchemaTests(unittest.TestCase):
         return self.client.post("/pyrmethus_autoreply_webhook", json=payload, **kwargs)
 
     def test_strict_response_schema(self):
-        with mock.patch.object(lr, "query_ollama", return_value="yeah prob"):
+        with mock.patch.object(lr, "query_nim", return_value="yeah prob"):
             response = self.hook({"senderName": "Maya", "senderMessage": "coming saturday?"})
         self.assertEqual(response.status_code, 200)
         body = response.get_json()
@@ -90,7 +90,7 @@ class WebhookSchemaTests(unittest.TestCase):
         self.assertEqual(body["data"][0]["message"], "yeah prob")
 
     def test_nested_envelope_and_tk_studio_aliases(self):
-        with mock.patch.object(lr, "query_ollama",
+        with mock.patch.object(lr, "query_nim",
                                return_value="got it") as llm:
             response = self.hook({"data": [{
                 "senderName": "Maya",
@@ -104,7 +104,7 @@ class WebhookSchemaTests(unittest.TestCase):
         self.assertIn("WhatsApp", system)
 
     def test_nested_query_object(self):
-        with mock.patch.object(lr, "query_ollama", return_value="nested ok"):
+        with mock.patch.object(lr, "query_nim", return_value="nested ok"):
             response = self.hook({"query": {"sender": "Q", "message": "hi from query"}})
         self.assertEqual(response.get_json()["data"][0]["message"], "nested ok")
 
@@ -140,14 +140,14 @@ class WebhookSchemaTests(unittest.TestCase):
                          {"data": []})
 
     def test_duplicate_delivery_is_cached(self):
-        with mock.patch.object(lr, "query_ollama", return_value="only once") as llm:
+        with mock.patch.object(lr, "query_nim", return_value="only once") as llm:
             first = self.hook({"senderName": "Maya", "senderMessage": "same text"})
             second = self.hook({"senderName": "Maya", "senderMessage": "same text"})
         self.assertEqual(first.get_json(), second.get_json())
         self.assertEqual(llm.call_count, 1)
 
     def test_same_text_two_groups_not_shared(self):
-        with mock.patch.object(lr, "query_ollama", return_value="x") as llm:
+        with mock.patch.object(lr, "query_nim", return_value="x") as llm:
             self.hook({"senderName": "M", "senderMessage": "hi", "isMessageFromGroup": True,
                        "groupName": "G1"})
             self.hook({"senderName": "M", "senderMessage": "hi", "isMessageFromGroup": True,
@@ -155,7 +155,7 @@ class WebhookSchemaTests(unittest.TestCase):
         self.assertEqual(llm.call_count, 2)
 
     def test_group_context_reaches_prompt(self):
-        with mock.patch.object(lr, "query_ollama", return_value="ok") as llm:
+        with mock.patch.object(lr, "query_nim", return_value="ok") as llm:
             self.hook({"senderName": "M", "senderMessage": "hi", "isMessageFromGroup": True,
                        "groupName": "Family", "receiveMessageAppId": "com.whatsapp"})
         system = llm.call_args[0][0][0]["content"]
@@ -163,14 +163,14 @@ class WebhookSchemaTests(unittest.TestCase):
         self.assertIn("Family", system)
 
     def test_llm_failure_returns_fallback_not_error(self):
-        with mock.patch.object(lr, "query_ollama", side_effect=RuntimeError("down")):
+        with mock.patch.object(lr, "query_nim", side_effect=RuntimeError("down")):
             response = self.hook({"senderName": "Maya", "senderMessage": "hi"})
         self.assertEqual(response.status_code, 200)
         message = response.get_json()["data"][0]["message"]
         self.assertIn(message, lr.CONFIG["persona"]["fallback_replies"])
 
     def test_history_is_used_for_followups(self):
-        with mock.patch.object(lr, "query_ollama", return_value="first reply") as llm:
+        with mock.patch.object(lr, "query_nim", return_value="first reply") as llm:
             self.hook({"senderName": "Maya", "senderMessage": "first question"})
             self.hook({"senderName": "Maya", "senderMessage": "second question"})
         messages = llm.call_args[0][0]
@@ -179,7 +179,7 @@ class WebhookSchemaTests(unittest.TestCase):
         self.assertIn("first question", [m["content"] for m in messages])
 
     def test_conversation_is_persisted(self):
-        with mock.patch.object(lr, "query_ollama", return_value="stored"):
+        with mock.patch.object(lr, "query_nim", return_value="stored"):
             self.hook({"senderName": "Maya", "senderMessage": "persist me",
                        "receiveMessageAppId": "com.whatsapp"})
         rows = lr.get_conversations(limit=5)
@@ -188,12 +188,12 @@ class WebhookSchemaTests(unittest.TestCase):
         self.assertEqual(rows[0]["app_name"], "WhatsApp")
 
     def test_alias_routes_share_pipeline(self):
-        with mock.patch.object(lr, "query_ollama", return_value="via alias"):
+        with mock.patch.object(lr, "query_nim", return_value="via alias"):
             response = self.client.post("/webhook", json={"senderName": "A", "senderMessage": "hi"})
         self.assertEqual(response.get_json()["data"][0]["message"], "via alias")
 
     def test_root_post_also_accepts_webhook(self):
-        with mock.patch.object(lr, "query_ollama", return_value="root ok"):
+        with mock.patch.object(lr, "query_nim", return_value="root ok"):
             response = self.client.post("/", json={"senderName": "A", "senderMessage": "hi2"})
         self.assertEqual(response.get_json()["data"][0]["message"], "root ok")
 
@@ -216,7 +216,7 @@ class WebhookSchemaTests(unittest.TestCase):
             "end": (now + timedelta(minutes=30)).strftime("%H:%M"),
             "action": "drop", "utc_offset_hours": None,
         }
-        with mock.patch.object(lr, "query_ollama", return_value="should not run") as llm:
+        with mock.patch.object(lr, "query_nim", return_value="should not run") as llm:
             self.assertEqual(self.hook({"senderName": "Q", "senderMessage": "hi"}).get_json(), {"data": []})
             self.assertEqual(llm.call_count, 0)
 
@@ -226,7 +226,7 @@ class WebhookSchemaTests(unittest.TestCase):
 
     def test_reply_cooldown(self):
         lr.CONFIG["security"]["min_reply_interval_seconds"] = 30
-        with mock.patch.object(lr, "query_ollama", return_value="ok"):
+        with mock.patch.object(lr, "query_nim", return_value="ok"):
             first = self.hook({"senderName": "Fast", "senderMessage": "one"})
             second = self.hook({"senderName": "Fast", "senderMessage": "two"})
         self.assertTrue(first.get_json()["data"])
@@ -260,7 +260,7 @@ class AuthTests(unittest.TestCase):
 
     def test_token_required(self):
         lr.CONFIG["security"]["webhook_token"] = "sekret"
-        with mock.patch.object(lr, "query_ollama", return_value="ok"):
+        with mock.patch.object(lr, "query_nim", return_value="ok"):
             self.assertEqual(self.client.post("/pyrmethus_autoreply_webhook",
                                               json={"senderName": "A", "senderMessage": "hi"}).status_code, 401)
             self.assertEqual(self.client.post("/pyrmethus_autoreply_webhook",
@@ -295,7 +295,7 @@ class AuthTests(unittest.TestCase):
                                           headers={**headers, "X-Pyrmethus-Signature": bad}).status_code, 401)
 
         good = hmac.new(b"topsecret", raw.encode(), hashlib.sha256).hexdigest()
-        with mock.patch.object(lr, "query_ollama", return_value="signed ok"):
+        with mock.patch.object(lr, "query_nim", return_value="signed ok"):
             ok = self.client.post("/webhook", data=raw,
                                   headers={**headers, "X-Pyrmethus-Signature": f"sha256={good}"})
         self.assertEqual(ok.status_code, 200)

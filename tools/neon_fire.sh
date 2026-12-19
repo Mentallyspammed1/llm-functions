@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # ════════════════════════════════════════════════════════════════════
 #  NEON FIRE THEME - Warm Reds / Oranges / Yellows / Magenta
 # @describe Fire theme output command wrapper.

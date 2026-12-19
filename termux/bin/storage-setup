@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 if [ ! -d "/sdcard" ]; then
     echo "Error: /sdcard not accessible" >&2
     exit 1

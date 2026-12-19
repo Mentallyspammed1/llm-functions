@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # @describe Apply a unified diff patch to a file or directory
 # @option --path! <PATH>        Path to the file or directory to patch
 # @option --contents! <TEXT>    Unified diff contents to apply

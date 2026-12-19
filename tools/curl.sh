@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 set -e
 
 # @describe Make HTTP requests using curl with support for various methods, headers, authentication, and data.

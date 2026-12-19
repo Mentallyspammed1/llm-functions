@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # ════════════════════════════════════════════════════════════════════
 #  NEON OCEAN THEME - Deep Blue / Aqua / Icy Cool Tones
 # @describe Ocean theme output command wrapper.

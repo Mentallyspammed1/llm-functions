@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 #
 # MCP Tool Server Startup Script
 # Loads .env config and starts mts.py in the background

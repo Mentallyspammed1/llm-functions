@@ -27,8 +27,8 @@ variables:
 conversation_starters:
   - What is my username?
   - What is my current shell?
-  - What is my ip?
-  - How much disk space is left on my PC??
+  - What runtime is available on this host?
+  - How much disk space is left on my PC?
   - How to create an agent?
 documents:
   - README.md

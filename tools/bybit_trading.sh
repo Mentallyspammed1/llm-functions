@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 set -e
 
 # @describe Bybit trading tool with multiple commands: get_history, view_logs, get_trend, check_status, execute_trade, analyze_l2, check_funding, rebalance, monitor_liquidations, execute_iceberg, send_alert

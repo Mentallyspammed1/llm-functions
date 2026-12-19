@@ -32,12 +32,18 @@ aicha5/bridge/node_modules/.cache/
 /bybit_trades.db
 /trading_signals.json
 
-# Credentials — NEVER commit these (template lives in .env.example)
+# Downloaded platform binaries (install separately when needed)
+/ngrok
+/ngrok-*.tgz
+
+# Credentials — NEVER commit these (templates live in *.example files)
 .env
 .env.*
 *.env
 !*.env.example
 !env.example
+/config.lr.yaml
+/tools/bybit.env
 
 # Runtime cache (tool response caches) — ignore new artifacts
 /cache/

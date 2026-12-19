@@ -61,9 +61,7 @@ def get_symbol_info(symbol: str, category: str = "linear", testnet: bool = False
             print(f"❌ API Response Error!")
             print(f"Status Code: {response.status_code}")
             print(f"Response Text: {response.text}")
-            print(f\"\"\"
-            This often happens if the API is blocked by CloudFront or a firewall.
-            \"\"\")
+            print("This often happens if the API is blocked by CloudFront or a firewall.")
             return
 
         if response.status_code == 200 and response_data.get("retCode") == 0:
@@ -73,8 +71,7 @@ def get_symbol_info(symbol: str, category: str = "linear", testnet: bool = False
             if instruments:
                 instrument_info = instruments[0] # Get info for the specific symbol requested
                 
-                print(f"
---- Symbol Info for {symbol} ---")
+                print(f"\n--- Symbol Info for {symbol} ---")
                 print(f"Symbol: {instrument_info.get('symbol', 'N/A')}")
                 print(f"Category: {instrument_info.get('category', 'N/A')}")
                 print(f"Base Coin: {instrument_info.get('baseCoin', 'N/A')}")
@@ -103,8 +100,7 @@ def get_symbol_info(symbol: str, category: str = "linear", testnet: bool = False
                     print(f"  - Min Order Value: {value_filter.get('minOrderValue', 'N/A')}")
                     print(f"  - Max Order Value: {value_filter.get('maxOrderValue', 'N/A')}")
 
-                print("
-Full Response:")
+                print("\nFull Response:")
                 print(json.dumps(response_data, indent=2))
             else:
                 print(f"No instrument info found for symbol {symbol}.")
@@ -113,8 +109,7 @@ Full Response:")
             print(f"Status Code: {response.status_code}")
             print(f"Error Code: {response_data.get('retCode', 'N/A')}")
             print(f"Error Message: {response_data.get('retMsg', 'Unknown error')}")
-            print("
-Full Response:")
+            print("\nFull Response:")
             print(json.dumps(response_data, indent=2))
             
     except requests.exceptions.RequestException as e:

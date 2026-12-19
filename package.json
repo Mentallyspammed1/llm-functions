@@ -1,26 +1,28 @@
 {
   "name": "llm-functions",
   "version": "1.0.0",
-  "description": "This project empowers you to effortlessly build powerful LLM tools and agents using familiar languages like Bash, JavaScript, and Python.",
-  "main": "index.js",
+  "description": "A collection of reusable LLM tools and agents implemented in Bash, JavaScript, and Python.",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run test:python && npm run test:photo && npm run test:mcp",
+    "test:python": "python -m unittest tests.test_argcfile tests.test_bybit_analytics tests.test_bybit_suite tests.test_launchers tests.test_lr_upgrades tests.test_mts tests.test_mts_file_tools tests.test_mts_tool_coverage tests.test_mts_upgrades -v",
+    "test:photo": "python tests/test_photo_e2e.py",
+    "test:mcp": "npm --prefix des-mcp-server-full test"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sigoden/llm-functions.git"
+    "url": "git+https://github.com/Mentallyspammed1/llm-functions.git"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/sigoden/llm-functions/issues"
+    "url": "https://github.com/Mentallyspammed1/llm-functions/issues"
   },
-  "homepage": "https://github.com/sigoden/llm-functions#readme",
+  "homepage": "https://github.com/Mentallyspammed1/llm-functions#readme",
   "dependencies": {
     "@anthropic-ai/claude-code": "^2.1.205",
     "@modelcontextprotocol/server-filesystem": "^2026.1.14",

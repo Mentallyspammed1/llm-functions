@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 
 # Validation functions for tool declarations
 # @describe Build tool/agent declarations from argc scripts

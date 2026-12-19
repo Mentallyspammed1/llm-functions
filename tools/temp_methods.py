@@ -1,3 +1,20 @@
+"""Unregistered staging fragment for methods intended for a Bybit client.
+
+This file is not listed as a runnable tool. The methods require compatible
+client state and helpers; they are retained here for manual integration only.
+"""
+
+import json
+import time
+import uuid
+from datetime import datetime, timezone
+from typing import List, Optional
+
+
+class _StagedMethodsToMove:
+    """Container for unintegrated Bybit client methods."""
+
+    def _save(self):
         """Atomically saves journal entries."""
         temp_path = self._path.with_suffix(".tmp")
         temp_path.write_text(

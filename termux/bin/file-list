@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 TARGET_PATH="${1:-.}"
 if [ ! -d "$TARGET_PATH" ]; then
     echo "Error: Directory not found: $TARGET_PATH" >&2

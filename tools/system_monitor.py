@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+"""System Monitor Tool
+
+Provides basic system metrics (CPU load, memory usage) without external dependencies.
+"""
+from __future__ import annotations
+
 # BEGIN HUMAN READABLE UI PATCH
 import json, sys
 def _print_human_readable_ui(res):
@@ -17,11 +23,7 @@ def _print_human_readable_ui(res):
             print(f'!!! Error: {err}', file=sys.stderr)
 # END HUMAN READABLE UI PATCH
 
-"""System Monitor Tool
 
-Provides basic system metrics (CPU load, memory usage) without external dependencies.
-"""
-from __future__ import annotations
 import argparse
 import json
 import sys

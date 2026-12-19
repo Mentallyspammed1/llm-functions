@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # setup-claude-termux.sh
 # Configure Claude Code in Termux to use Ollama or NVIDIA NIM via claude-code-router.
 
