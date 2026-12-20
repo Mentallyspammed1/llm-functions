@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # @describe Get or set system clipboard.
 # @flag --get Get clipboard contents
 # @option --set <TEXT> Set clipboard to this text

@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 
 # Usage: ./run-mcp-tool.sh <tool-name> <tool-data>
 

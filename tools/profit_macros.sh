@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # ==============================================================================
 # profit_macros.sh – Ready‑to‑run macro shortcuts for micro_profit.py
 # @describe Ready‑to‑run macro shortcuts for micro_profit.py

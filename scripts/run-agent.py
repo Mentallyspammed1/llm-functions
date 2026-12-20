@@ -11,6 +11,10 @@ import sys
 
 def main():
     (agent_name, agent_func, raw_data) = parse_argv("run-agent.py")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", agent_name):
+        raise ValueError("Invalid agent name")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", agent_func):
+        raise ValueError("Invalid agent function name")
     agent_data = parse_raw_data(raw_data)
 
     root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -25,9 +29,12 @@ def parse_raw_data(data):
         raise ValueError("No JSON data")
 
     try:
-        return json.loads(data)
-    except Exception:
-        raise ValueError("Invalid JSON data")
+        parsed = json.loads(data)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Invalid JSON data") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError("Expected a JSON object")
+    return parsed
 
 
 def parse_argv(this_file_name):
@@ -85,11 +92,15 @@ def load_env(file_path):
         if line.startswith("#") or not line:
             continue
 
-        key, *value_parts = line.split("=")
+        key, _, env_value = line.partition("=")
         env_name = key.strip()
+        if env_name.startswith("export "):
+            env_name = env_name[7:].strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", env_name):
+            continue
 
         if env_name not in os.environ:
-            env_value = "=".join(value_parts).strip()
+            env_value = env_value.strip()
             if (env_value.startswith('"') and env_value.endswith('"')) or (
                 env_value.startswith("'") and env_value.endswith("'")
             ):

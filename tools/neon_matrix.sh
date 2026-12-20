@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # ════════════════════════════════════════════════════════════════════
 #  NEON MATRIX THEME - Terminal Green / Digital Rain Aesthetic
 # @describe Matrix theme output command wrapper.

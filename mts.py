@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
 """
-mcp_tool_server.py - Enhanced local MCP tool server (Production Hardened v4.1)
+mcp_tool_server.py - Enhanced local MCP tool server (Production Hardened v4.2)
 
-v4.1 highlights
----------------
-* Tightened execution and filesystem boundaries: shell path traversal and nested
-  interpreter escape routes are rejected; child process groups are terminated on
-  timeout; archive extraction has entry and expanded-size limits.
-* Correctness and resilience: argument coercion rejects malformed/non-finite values,
-  oversized HTTP bodies close cleanly, DNS record types are honored, and tool
-  failures are reflected consistently in telemetry and MCP responses.
-* Maintains the multi-engine web search, parsing, conversion, filesystem, memory,
-  diagnostics, and system tools introduced in v4.0, with expanded offline coverage.
+v4.2 highlights (audit of every registered tool)
+------------------------------------------------
+* Data & text correctness: CSV delimiter auto-detection and BOM handling; readability
+  scores now use a consistent word/syllable basis; Unicode-aware word counts;
+  URL-decoding honours the component flag; JWT decoding survives out-of-range claims
+  and reports them; base64 accepts PEM line breaks; SHAKE output length is selectable.
+* New capabilities: `regex_replace` (bounded, out-of-process substitution) and
+  `git_show` (commit metadata, stat and patch); deterministic UUID namespaces,
+  ambiguous-character-free secrets, IANA timezones, explicit epoch units,
+  checksum verification, and redirect control on `http_request`.
+* Safer, more predictable filesystem and process behaviour: `append_to_file` never
+  glues records together, `edit_file_replace` tolerates indentation drift, directory
+  listings are always sorted, `process_list` returns the heaviest consumers, and
+  archive/disk reports say when a total is partial.
+* Validation happens before network I/O (language codes, arXiv sort keys, Stack
+  Exchange sites), and robots.txt parsing can evaluate a URL against the rules.
+* MCP clients get parameter descriptions in every generated input schema.
+
+Filesystem updates: read explicit numbered line ranges, replace or delete those
+ranges with optional content checks, previews and backups, and preserve existing
+line endings and ordinary file permissions during edits.
 
 Backwards compatible: existing tool names and parameters retain their defaults.
 """
@@ -54,6 +65,7 @@ import sys
 import tarfile
 import tempfile
 import textwrap
+import queue
 import threading
 import time
 import urllib.error
@@ -62,7 +74,7 @@ import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from contextlib import contextmanager
 from html.parser import HTMLParser
@@ -70,7 +82,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Set, Tuple, Type
 
 SERVER_NAME = "mcp-enhanced-wizard"
-SERVER_VERSION = "4.1.0"
+SERVER_VERSION = "4.2.0"
 USER_AGENT = f"MCP-Tool-Server/{SERVER_VERSION} (+compatible; robust-fetcher)"
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
@@ -366,6 +378,24 @@ CACHE_MAX_BYTES = 32 * 1024 * 1024
 CACHE_MAX_ENTRY_BYTES = 1024 * 1024
 _cache_counters = {"hits": 0, "misses": 0, "evictions": 0, "sets": 0}
 
+# ---------------------------------------------------------------------------
+# SSE transport state
+# ---------------------------------------------------------------------------
+_sse_clients_lock = threading.Lock()
+_sse_clients: Dict[str, queue.Queue] = {}
+
+def _sse_send(client_id: str, payload: str) -> bool:
+    """Push an SSE-formatted message to a connected client."""
+    with _sse_clients_lock:
+        q = _sse_clients.get(client_id)
+    if q is None:
+        return False
+    try:
+        q.put_nowait(payload)
+        return True
+    except queue.Full:
+        return False
+
 
 def _cache_key(*parts: Any) -> str:
     raw = "\x1f".join(repr(p) for p in parts)
@@ -548,22 +578,47 @@ def _ensure_parent(path: str) -> None:
         os.makedirs(parent, exist_ok=True)
 
 
-def _atomic_write(path: str, data: str, encoding: str = "utf-8") -> int:
-    """Write via a temp file + os.replace so readers never see a half-written file."""
+def _atomic_write(path: str, data: str, encoding: str = "utf-8",
+                  overwrite: bool = True, preserve_mode: bool = False) -> int:
+    """Write atomically, optionally retaining a regular file's ordinary permissions.
+
+    The no-overwrite case uses a same-directory hard link for an atomic create;
+    checking existence before os.replace alone would leave a race. Internal files
+    keep the private mkstemp mode unless preservation is explicitly requested.
+    """
     _ensure_parent(path)
     directory = os.path.dirname(path) or "."
+    existing_mode = None
+    if preserve_mode:
+        try:
+            current = os.stat(path)
+            if stat.S_ISREG(current.st_mode):
+                # Do not carry setuid/setgid/sticky bits onto newly written contents.
+                existing_mode = stat.S_IMODE(current.st_mode) & 0o777
+        except FileNotFoundError:
+            pass
     fd, tmp = tempfile.mkstemp(prefix=".mts-", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding=encoding) as handle:
+        with os.fdopen(fd, "w", encoding=encoding, newline="") as handle:
             handle.write(data)
             handle.flush()
+            if existing_mode is not None:
+                if hasattr(os, "fchmod"):
+                    os.fchmod(handle.fileno(), existing_mode)
+                else:  # pragma: no cover - platform dependent
+                    os.chmod(tmp, existing_mode)
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        if overwrite:
+            os.replace(tmp, path)
+        else:
+            os.link(tmp, path)  # fails rather than replacing a concurrent creator
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
     except Exception:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
         raise
-    return len(data.encode(encoding, "replace"))
+    return len(data.encode(encoding))
 
 
 # ---------------------------------------------------------------------------
@@ -906,7 +961,7 @@ def _http_fetch(url: str,
     req = urllib.request.Request(target, data=data, headers=request_headers,
                                  method=str(method or "GET").upper())
     opener = _get_opener() if max_redirects == 6 else _build_opener(max_redirects)
-    started = time.time()
+    started = time.monotonic()
     with opener.open(req, timeout=timeout) as resp:
         final_url = _assert_safe_remote(resp.geturl())
         body, truncated = _read_stream_limited(resp, max_bytes)
@@ -921,7 +976,7 @@ def _http_fetch(url: str,
             "body": body,
             "text": _decode_response(body, content_type),
             "truncated": truncated,
-            "elapsed_ms": round((time.time() - started) * 1000, 2),
+            "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
         }
 
 
@@ -1364,6 +1419,8 @@ def memory_store(key: str, value: str, tags: str = "") -> str:
     try:
         with _memory_lock:
             mem = _load_memory()
+            existed = key in mem
+            previous = mem.get(key, {}).get("value", "")
             mem[key] = {
                 "value": value,
                 "tags": [t.strip()[:200] for t in tags_text.split(",") if t.strip()][:50],
@@ -1371,7 +1428,10 @@ def memory_store(key: str, value: str, tags: str = "") -> str:
                 "updated_iso": _dt.datetime.now(_dt.timezone.utc).isoformat(),
             }
             size = _save_memory(mem)
-        return _ok({"status": "stored", "key": key, "entries": len(mem), "store_bytes": size})
+        return _ok({"status": "stored", "key": key, "created": not existed,
+                    "overwritten": existed,
+                    "previous_bytes": len(str(previous).encode("utf-8")),
+                    "entries": len(mem), "store_bytes": size})
     except Exception as exc:
         return _error(f"memory_store failed: {exc}")
 
@@ -1442,30 +1502,41 @@ def memory_delete(key: str = "", tag: str = "", confirm_all: bool = False) -> st
         return _error(f"memory_delete failed: {exc}")
 
 
-def memory_search(query: str, search_values: bool = True, max_results: int = 25) -> str:
-    """Substring search across memory keys, tags and (optionally) values."""
+def memory_search(query: str, search_values: bool = True, max_results: int = 25,
+                  tag: str = "") -> str:
+    """Substring search across memory keys, tags and (optionally) values, with an optional tag filter."""
     try:
         query = str(query or "").strip()
         if not query:
             return _error("query must be a non-empty string")
         if len(query) > 2000:
             return _error("query exceeds the 2,000 character memory search limit")
+        tag_filter = str(tag or "").strip()
+        if len(tag_filter) > 200:
+            return _error("tag filter exceeds 200 characters")
         needle = query.lower()
         limit = _bounded_int(max_results, 25, 1, 500)
         search_values = _to_bool(search_values, True)
         hits = []
         with _memory_lock:
             mem = _load_memory()
-        for k, v in mem.items():
-            haystacks = [k.lower(), " ".join(v.get("tags", [])).lower()]
+        ordered = sorted(mem.items(), key=lambda kv: kv[1].get("updated", 0), reverse=True)
+        for k, v in ordered:
+            tags = v.get("tags", [])
+            if tag_filter and tag_filter not in tags:
+                continue
+            haystacks = {"key": k.lower(), "tags": " ".join(tags).lower()}
             if search_values:
-                haystacks.append(str(v.get("value", "")).lower())
-            if any(needle in h for h in haystacks):
-                hits.append({"key": k, "tags": v.get("tags", []), "updated": v.get("updated"),
-                             "value_preview": _clean_text(v.get("value", ""), 300)})
+                haystacks["value"] = str(v.get("value", "")).lower()
+            fields = [name for name, hay in haystacks.items() if needle in hay]
+            if not fields:
+                continue
+            hits.append({"key": k, "tags": tags, "updated": v.get("updated"),
+                         "matched_in": fields,
+                         "value_preview": _clean_text(v.get("value", ""), 300)})
             if len(hits) >= limit:
                 break
-        return _ok({"query": query, "count": len(hits), "matches": hits})
+        return _ok({"query": query, "tag": tag_filter, "count": len(hits), "matches": hits})
     except Exception as exc:
         return _error(f"memory_search failed: {exc}")
 
@@ -2450,7 +2521,10 @@ def wikipedia_lookup(query: str, language: str = "en", sentences: int = 5) -> st
             return _error("query must be a non-empty string")
         if len(query) > 2000:
             return _error("query exceeds 2,000 characters")
-        lang = re.sub(r"[^a-z]", "", str(language or "en").lower())[:5] or "en"
+        lang = str(language or "en").strip().lower()
+        if not re.fullmatch(r"[a-z]{2,12}(?:-[a-z0-9]{2,8})?", lang):
+            return _error(f"Invalid Wikipedia language code '{language}'",
+                          hint="Use a language edition such as en, de, simple or zh-min-nan")
         sentences = _bounded_int(sentences, 5, 1, 20)
         title = query
 
@@ -2503,10 +2577,14 @@ def arxiv_search(query: str, max_results: int = 10, sort_by: str = "relevance") 
         if len(query) > 2000:
             return _error("query exceeds 2,000 characters")
         limit = _bounded_int(max_results, 10, 1, 50)
-        sort_map = {"relevance": "relevance", "recent": "submittedDate", "updated": "lastUpdatedDate"}
+        sort_map = {"relevance": "relevance", "recent": "submittedDate", "submitteddate": "submittedDate",
+                    "updated": "lastUpdatedDate", "lastupdateddate": "lastUpdatedDate"}
+        sort_key = str(sort_by or "relevance").lower().strip()
+        if sort_key not in sort_map:
+            return _error(f"Unsupported sort_by '{sort_by}'", supported=sorted(sort_map))
         params = {"search_query": f"all:{query}" if ":" not in query else query,
                   "start": 0, "max_results": limit,
-                  "sortBy": sort_map.get(str(sort_by).lower(), "relevance"),
+                  "sortBy": sort_map[sort_key],
                   "sortOrder": "descending"}
         body = _http_get_text("http://export.arxiv.org/api/query?" + urllib.parse.urlencode(params),
                               headers={"User-Agent": USER_AGENT}, timeout=20, cache_ttl=SEARCH_CACHE_TTL)
@@ -2616,7 +2694,10 @@ def stackexchange_search(query: str, site: str = "stackoverflow", max_results: i
         if len(query) > 2000:
             return _error("query exceeds 2,000 characters")
         limit = _bounded_int(max_results, 10, 1, 50)
-        site = str(site or "stackoverflow")[:100]
+        site = str(site or "stackoverflow").strip().lower()[:100]
+        if not re.fullmatch(r"[a-z0-9][a-z0-9.\-]{1,98}", site):
+            return _error(f"Invalid Stack Exchange site '{site}'",
+                          hint="Use a site slug such as stackoverflow, superuser or math")
         tagged = str(tagged or "")[:500]
         params = {"order": "desc", "sort": "relevance", "q": query, "site": site,
                   "pagesize": limit, "filter": "withbody"}
@@ -2701,6 +2782,8 @@ def research_topic(query: str, max_sources: int = 5, max_chars_per_source: int =
             "summary": brief,
             "keywords": _keywords(combined or query, 15),
             "source_count": len(sources),
+            "sources_fetched": sum(1 for source in sources if source.get("fetched")),
+            "content_fetched": bool(combined),
             "sources": sources,
             "fetched_chars": len(combined),
             "elapsed_ms": round((time.time() - start) * 1000, 1),
@@ -2730,6 +2813,7 @@ def fetch_many_urls(urls: str, max_chars: int = 4000, as_markdown: bool = False)
                     url_list = [str(u) for u in json.loads(text)]
             if not url_list:
                 url_list = [u.strip() for u in re.split(r"[\s,]+", text) if u.strip()]
+        requested_total = len(url_list)
         url_list = url_list[:20]
         if not url_list:
             return _error("Provide at least one URL")
@@ -2751,7 +2835,9 @@ def fetch_many_urls(urls: str, max_chars: int = 4000, as_markdown: bool = False)
             pages = _fetch_pages_parallel(url_list, max_chars, workers=6)
         ok_count = sum(1 for p in pages if not p.get("error"))
         return _json_result({"ok": ok_count > 0, "requested": len(url_list), "succeeded": ok_count,
-                             "failed": len(pages) - ok_count, "pages": pages})
+                             "failed": len(pages) - ok_count,
+                             "truncated": requested_total > len(url_list),
+                             "max_urls": 20, "pages": pages})
     except Exception as exc:
         return _error(f"fetch_many_urls failed: {exc}")
 
@@ -2821,164 +2907,559 @@ def _looks_binary(path: str) -> bool:
         return True
 
 
-def read_file(filepath: str, start_line: int = 1, line_count: int = 500) -> str:
-    """Read a bounded text range from inside the sandbox."""
+_FILE_NEWLINE_RE = re.compile(r"\r\n|\r|\n")
+_MAX_READ_LINES = 20_000
+_MAX_EDIT_OUTPUT_BYTES = MAX_FILE_SCAN_BYTES * 2
+
+
+def _line_number(value: Any, name: str) -> int:
+    """Validate a 1-based line number instead of silently clamping it."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive integer")
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
+        number = int(value.strip())
+    else:
+        raise ValueError(f"{name} must be a positive integer")
+    if number < 1:
+        raise ValueError(f"{name} must be a positive integer")
+    return number
+
+
+def _line_range(start_line: Any, end_line: Any) -> Tuple[int, int]:
+    start = _line_number(start_line, "start_line")
+    end = _line_number(end_line, "end_line")
+    if end < start:
+        raise ValueError("end_line must be greater than or equal to start_line")
+    return start, end
+
+
+def _iter_text_lines(text: str):
+    """Yield offsets and lines, splitting only on CRLF, LF or CR (like read_file)."""
+    start = 0
+    for match in _FILE_NEWLINE_RE.finditer(text):
+        yield start, match.end(), text[start:match.end()]
+        start = match.end()
+    if start < len(text):
+        yield start, len(text), text[start:]
+
+
+def _line_ending(text: str) -> str:
+    if text.endswith("\r\n"):
+        return "\r\n"
+    if text.endswith("\n"):
+        return "\n"
+    if text.endswith("\r"):
+        return "\r"
+    return ""
+
+
+def _last_newline_style(text: str) -> str:
+    index = max(text.rfind("\r"), text.rfind("\n"))
+    if index < 0:
+        return ""
+    if text[index] == "\n" and index and text[index - 1] == "\r":
+        return "\r\n"
+    return text[index]
+
+
+def _prepare_line_replacement(replacement: str, matched: str, prefix: str = "") -> str:
+    """Use the matched lines' newline style and preserve their trailing boundary."""
+    if not replacement:
+        return ""
+    ending = _line_ending(matched)
+    style = ending or _last_newline_style(matched) or _line_ending(prefix) or "\n"
+    replacement = _FILE_NEWLINE_RE.sub(lambda _match: style, replacement)
+    if ending and not _line_ending(replacement):
+        replacement += ending
+    return replacement
+
+
+def _preserve_file_bom(original: str, begin: int, finish: int, replacement: str) -> str:
+    """Keep an existing UTF-8 BOM on a non-empty result without duplicating it."""
+    if (begin == 0 and original.startswith("\ufeff") and (replacement or finish < len(original))
+            and not replacement.startswith("\ufeff")):
+        return "\ufeff" + replacement
+    return replacement
+
+
+def _read_file_range(filepath: str, start_line: int, line_count: int,
+                     preserve_line_endings: bool) -> Dict[str, Any]:
+    path = _safe_path(filepath)
+    if os.path.isdir(path):
+        raise ValueError(f"'{filepath}' is a directory; use list_directory")
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"File '{filepath}' not found")
+    if not os.path.isfile(path):
+        raise ValueError(f"'{filepath}' is not a regular file")
+    file_size = os.path.getsize(path)
+    total_lines: Optional[int] = None
+    # Keep physical endings while scanning so CRLF files count toward the byte
+    # limit correctly; normalize only the returned content when requested.
+    with open(path, "r", encoding="utf-8", errors="replace", newline="") as stream:
+        if file_size <= MAX_FILE_SCAN_BYTES:
+            total_lines = sum(1 for _ in stream)
+            stream.seek(0)
+
+        skipped = 0
+        scanned_bytes = 0
+        read_size = MAX_TEXT_CHARS + 1
+        while skipped < start_line - 1:
+            chunk = stream.readline(read_size)
+            if not chunk:
+                break
+            while True:
+                scanned_bytes += len(chunk.encode("utf-8"))
+                if scanned_bytes > MAX_FILE_SCAN_BYTES:
+                    raise ValueError("Requested line range requires scanning more than 32 MiB")
+                if chunk.endswith("\n"):
+                    break
+                if chunk.endswith("\r"):
+                    # A size-limited read can split a CRLF between its two bytes.
+                    if len(chunk) == read_size:
+                        position = stream.tell()
+                        following = stream.read(1)
+                        if following == "\n":
+                            scanned_bytes += 1
+                            if scanned_bytes > MAX_FILE_SCAN_BYTES:
+                                raise ValueError("Requested line range requires scanning more than 32 MiB")
+                        else:
+                            stream.seek(position)
+                    break
+                chunk = stream.readline(read_size)
+                if not chunk:
+                    break
+            skipped += 1
+
+        sliced_lines: List[str] = []
+        content_chars = 0
+        content_truncated = False
+        partial_line = False
+        has_more = False
+        while len(sliced_lines) < line_count:
+            remaining = MAX_TEXT_CHARS - content_chars
+            if remaining == 0:
+                has_more = bool(stream.read(1))
+                content_truncated = has_more
+                break
+            # A normalized CRLF consumes one extra physical character. Reading
+            # one additional character keeps the output limit based on the
+            # normalized content without splitting a complete CRLF.
+            chunk = stream.readline(remaining + (1 if preserve_line_endings else 2))
+            if not chunk:
+                break
+            if not preserve_line_endings:
+                chunk = chunk.replace("\r\n", "\n").replace("\r", "\n")
+            if len(chunk) > remaining:
+                chunk = chunk[:remaining]
+                content_truncated = partial_line = has_more = True
+            sliced_lines.append(chunk)
+            content_chars += len(chunk)
+            if partial_line:
+                break
+        else:
+            # The requested line count was fulfilled; one character determines EOF
+            # even for large files whose total line count was not calculated.
+            has_more = bool(stream.read(1))
+
+    returned = len(sliced_lines)
+    return {
+        "filepath": filepath,
+        "resolved_path": path,
+        "size_bytes": file_size,
+        "total_lines": total_lines,
+        "total_lines_known": total_lines is not None,
+        "start_line": start_line,
+        "returned_lines": returned,
+        "returned_end_line": start_line + returned - 1 if returned else None,
+        "has_more": has_more,
+        "next_start_line": start_line + returned if has_more and not partial_line else None,
+        "content_truncated": content_truncated,
+        "partial_line": partial_line,
+        "preserve_line_endings": preserve_line_endings,
+        "content": "".join(sliced_lines),
+    }
+
+
+def read_file(filepath: str, start_line: int = 1, line_count: int = 500,
+              preserve_line_endings: bool = False) -> str:
+    """Read up to line_count lines, starting at a 1-based line, within the sandbox.
+
+    Output is capped by MAX_TEXT_CHARS. has_more and next_start_line describe
+    pagination; a partial_line cannot be resumed by line number. Set
+    preserve_line_endings to return CRLF/CR exactly as stored.
+    """
     try:
-        path = _safe_path(filepath)
-        if os.path.isdir(path):
-            return _error(f"'{filepath}' is a directory; use list_directory")
-        if not os.path.exists(path):
-            return _error(f"File '{filepath}' not found")
-        start_line = _bounded_int(start_line, 1, 1, 10_000_000)
-        line_count = _bounded_int(line_count, 500, 1, 20_000)
-        file_size = os.path.getsize(path)
-        total_lines: Optional[int] = None
-        with open(path, "r", encoding="utf-8", errors="replace") as stream:
-            if file_size <= MAX_FILE_SCAN_BYTES:
-                total_lines = sum(1 for _ in stream)
-                stream.seek(0)
-
-            skipped = 0
-            scanned_chars = 0
-            while skipped < start_line - 1:
-                chunk = stream.readline(MAX_TEXT_CHARS + 1)
-                if not chunk:
-                    break
-                scanned_chars += len(chunk)
-                while not chunk.endswith("\n"):
-                    chunk = stream.readline(MAX_TEXT_CHARS + 1)
-                    if not chunk:
-                        break
-                    scanned_chars += len(chunk)
-                    if scanned_chars > MAX_FILE_SCAN_BYTES:
-                        return _error("Requested line range requires scanning more than 32 MiB")
-                if scanned_chars > MAX_FILE_SCAN_BYTES:
-                    return _error("Requested line range requires scanning more than 32 MiB")
-                skipped += 1
-
-            sliced_lines: List[str] = []
-            content_chars = 0
-            content_truncated = False
-            while len(sliced_lines) < line_count and content_chars < MAX_TEXT_CHARS:
-                remaining = MAX_TEXT_CHARS - content_chars
-                chunk = stream.readline(remaining + 1)
-                if not chunk:
-                    break
-                if len(chunk) > remaining:
-                    chunk = chunk[:remaining]
-                    content_truncated = True
-                sliced_lines.append(chunk)
-                content_chars += len(chunk)
-                if content_truncated or not chunk.endswith("\n"):
-                    break
-
-        content = "".join(sliced_lines)
-        has_more = (start_line - 1 + len(sliced_lines) < total_lines
-                    if total_lines is not None else None)
-        if total_lines is None and (content_truncated or len(sliced_lines) >= line_count):
-            has_more = True
-        return _ok({
-            "filepath": filepath,
-            "resolved_path": path,
-            "total_lines": total_lines,
-            "total_lines_known": total_lines is not None,
-            "start_line": start_line,
-            "returned_lines": len(sliced_lines),
-            "has_more": has_more,
-            "content_truncated": content_truncated,
-            "content": content,
-        })
+        start = _bounded_int(start_line, 1, 1, 10_000_000)
+        count = _bounded_int(line_count, 500, 1, _MAX_READ_LINES)
+        return _ok(_read_file_range(filepath, start, count,
+                                    _to_bool(preserve_line_endings, False)))
     except Exception as exc:
         return _error(f"Error reading file: {exc}")
 
 
-def write_file(filepath: str, content: str, create_backup: bool = False) -> str:
-    """Write (overwrite) a UTF-8 text file atomically inside the sandbox."""
+def read_lines(filepath: str, start_line: int, end_line: int) -> str:
+    """Read a 1-based, inclusive line range, preserving its original line endings.
+
+    The content can be passed as expected_content to replace_lines. Individual
+    numbered lines are also returned. At most 20,000 lines and MAX_TEXT_CHARS
+    characters are returned per call; inspect the pagination/truncation fields.
+    """
+    try:
+        start, end = _line_range(start_line, end_line)
+        if end - start + 1 > _MAX_READ_LINES:
+            raise ValueError(f"A read range may contain at most {_MAX_READ_LINES} lines")
+        result = _read_file_range(filepath, start, end - start + 1, True)
+        result["requested_end_line"] = end
+        result["lines"] = [
+            {"line_number": start + index, "content": line}
+            for index, (_, _, line) in enumerate(_iter_text_lines(result["content"]))
+        ]
+        return _ok(result)
+    except Exception as exc:
+        return _error(f"Error reading lines: {exc}")
+
+
+def _create_file_backup(path: str) -> str:
+    """Atomically copy an existing regular file to its sandboxed .bak path."""
+    if not os.path.isfile(path):
+        raise ValueError("Backups are supported only for regular files")
+    backup = f"{path}.bak"
+    _safe_path(backup)
+    backup_fd, backup_tmp = tempfile.mkstemp(prefix=".mts-backup-",
+                                             dir=os.path.dirname(path) or SANDBOX_ROOT)
+    os.close(backup_fd)
+    try:
+        shutil.copyfile(path, backup_tmp)
+        shutil.copystat(path, backup_tmp)
+        os.replace(backup_tmp, backup)
+    except Exception:
+        with contextlib.suppress(OSError):
+            os.unlink(backup_tmp)
+        raise
+    return backup
+
+
+def _read_editable_text(path: str) -> str:
+    """Read bounded text, rejecting NUL bytes and invalid UTF-8 before editing."""
+    if not os.path.exists(path):
+        raise FileNotFoundError("Target file does not exist")
+    if not os.path.isfile(path):
+        raise ValueError("Target must be a regular file")
+    if os.path.getsize(path) > MAX_FILE_SCAN_BYTES:
+        raise ValueError("Target file exceeds the 32 MiB edit limit")
+    with open(path, "rb") as stream:
+        data = stream.read(MAX_FILE_SCAN_BYTES + 1)
+    if len(data) > MAX_FILE_SCAN_BYTES:
+        raise ValueError("Target file exceeds the 32 MiB edit limit")
+    if b"\x00" in data:
+        raise ValueError("Cannot edit a binary file containing NUL bytes")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Cannot edit a file that is not valid UTF-8") from exc
+
+
+def write_file(filepath: str, content: str, create_backup: bool = False,
+               overwrite: bool = True) -> str:
+    """Atomically write UTF-8 text; optionally back up or refuse existing files."""
     try:
         path = _safe_path(filepath)
         content = "" if content is None else str(content)
-        if len(content.encode("utf-8")) > MCP_MAX_REQUEST_BYTES:
+        encoded_size = len(content.encode("utf-8"))
+        if encoded_size > MCP_MAX_REQUEST_BYTES:
             raise ValueError("Content exceeds configured file write limit")
-        backup = ""
-        if _to_bool(create_backup, False) and os.path.exists(path):
+        overwrite = _to_bool(overwrite, True)
+        existed = os.path.exists(path)
+        previous_bytes = 0
+        if existed:
             if not os.path.isfile(path):
-                raise ValueError("Backups are supported only for regular files")
-            backup = f"{path}.bak"
-            _safe_path(backup)
-            backup_fd, backup_tmp = tempfile.mkstemp(prefix=".mts-backup-",
-                                                     dir=os.path.dirname(path) or SANDBOX_ROOT)
-            os.close(backup_fd)
-            try:
-                shutil.copyfile(path, backup_tmp)
-                shutil.copystat(path, backup_tmp)
-                os.replace(backup_tmp, backup)
-            except Exception:
-                with contextlib.suppress(OSError):
-                    os.unlink(backup_tmp)
-                raise
-        written = _atomic_write(path, content)
+                raise ValueError("Destination is not a regular file")
+            if not overwrite:
+                raise FileExistsError("Destination already exists; set overwrite=true to replace it")
+            previous_bytes = os.path.getsize(path)
+        backup = ""
+        if _to_bool(create_backup, False) and existed:
+            backup = _create_file_backup(path)
+        written = _atomic_write(path, content, overwrite=overwrite, preserve_mode=True)
         return _ok({"status": "success", "filepath": filepath, "resolved_path": path,
-                    "bytes_written": written, "backup": backup})
+                    "bytes_written": written, "created": not existed,
+                    "previous_bytes": previous_bytes, "backup": backup})
     except Exception as exc:
         return _error(f"Error writing file: {exc}")
 
 
+def _locate_line_range(text: str, start_line: int, end_line: int) -> Tuple[int, int]:
+    """Find a line span without materializing a list for every line in the file."""
+    begin: Optional[int] = None
+    total = 0
+    for total, (start, end, _line) in enumerate(_iter_text_lines(text), 1):
+        if total == start_line:
+            begin = start
+        if total == end_line and begin is not None:
+            return begin, end
+    raise ValueError(f"Line range {start_line}-{end_line} is outside the file (total lines: {total})")
+
+
+def replace_lines(filepath: str, start_line: int, end_line: int, content: str,
+                  create_backup: bool = False, expected_content: str = "",
+                  dry_run: bool = False) -> str:
+    """Replace/delete a 1-based inclusive line range in a UTF-8 file atomically.
+
+    Empty content deletes the range. Replacement newlines follow the matched file
+    style, and its terminal newline is retained when present. expected_content
+    optionally checks the exact original lines (as returned by read_lines)
+    before writing; this is not an atomic compare-and-swap or a lock. dry_run
+    previews the edit without writing or backing up.
+    """
+    try:
+        start, end = _line_range(start_line, end_line)
+        path = _safe_path(filepath)
+        replacement = "" if content is None else str(content)
+        expected = "" if expected_content is None else str(expected_content)
+        if len(replacement.encode("utf-8")) + len(expected.encode("utf-8")) > MCP_MAX_REQUEST_BYTES:
+            raise ValueError("Replacement and expected content exceed the request size limit")
+        original = _read_editable_text(path)
+        begin, finish = _locate_line_range(original, start, end)
+        matched = original[begin:finish]
+        if expected and expected != matched:
+            return _error("The selected lines no longer match expected_content; read them again",
+                          filepath=filepath, conflict=True)
+        prepared = _prepare_line_replacement(replacement, matched, original[max(0, begin - 2):begin])
+        inserted_lines = sum(1 for _ in _iter_text_lines(prepared))
+        prepared = _preserve_file_bom(original, begin, finish, prepared)
+        result_bytes = (len(original.encode("utf-8")) - len(matched.encode("utf-8"))
+                        + len(prepared.encode("utf-8")))
+        if result_bytes > _MAX_EDIT_OUTPUT_BYTES:
+            raise ValueError("Edited file would exceed the 64 MiB write limit")
+        updated = original[:begin] + prepared + original[finish:]
+        dry_run = _to_bool(dry_run, False)
+        backup = ""
+        if not dry_run:
+            if _to_bool(create_backup, False):
+                backup = _create_file_backup(path)
+            _atomic_write(path, updated, preserve_mode=True)
+        payload = {
+            "status": "preview" if dry_run else "success", "filepath": filepath,
+            "resolved_path": path, "start_line": start, "end_line": end,
+            "lines_replaced": end - start + 1,
+            "lines_inserted": inserted_lines,
+            "changed": updated != original, "dry_run": dry_run,
+            "bytes_written": 0 if dry_run else result_bytes,
+            "would_write_bytes": result_bytes, "backup": backup,
+        }
+        if dry_run:
+            payload["original_content"] = matched[:MAX_TEXT_CHARS]
+            payload["replacement_content"] = prepared[:MAX_TEXT_CHARS]
+            payload["preview_truncated"] = (len(matched) > MAX_TEXT_CHARS
+                                             or len(prepared) > MAX_TEXT_CHARS)
+        return _ok(payload)
+    except Exception as exc:
+        return _error(f"Error replacing lines: {exc}")
+
+
+def _normalize_match_line(line: str, first: bool) -> str:
+    if first and line.startswith("\ufeff"):
+        line = line[1:]
+    return re.sub(r"\s+", " ", line).strip()
+
+
+def _normalized_snippet_lines(text: str) -> List[str]:
+    """Per-line, whitespace-collapsed form used for tolerant snippet matching."""
+    return [_normalize_match_line(line, begin == 0) for begin, _, line in _iter_text_lines(text)]
+
+
+def _flexible_snippet_matches(content: str, target: List[str]):
+    """Yield matching character spans in linear time without storing all file lines."""
+    prefix = [0] * len(target)
+    matched = 0
+    for index in range(1, len(target)):
+        while matched and target[index] != target[matched]:
+            matched = prefix[matched - 1]
+        if target[index] == target[matched]:
+            matched += 1
+        prefix[index] = matched
+
+    offsets = deque(maxlen=len(target))
+    matched = 0
+    for begin, finish, line in _iter_text_lines(content):
+        offsets.append(begin)
+        normalized = _normalize_match_line(line, begin == 0)
+        while matched and normalized != target[matched]:
+            matched = prefix[matched - 1]
+        if normalized == target[matched]:
+            matched += 1
+        if matched == len(target):
+            yield offsets[0], finish
+            matched = prefix[matched - 1]
+
+
 def edit_file_replace(filepath: str, target_snippet: str, replacement_snippet: str,
-                      replace_all: bool = False) -> str:
-    """Replace an exact snippet in a file; refuses ambiguous matches unless replace_all."""
+                      replace_all: bool = False, whitespace_flexible: bool = True,
+                      create_backup: bool = False, dry_run: bool = False) -> str:
+    """Replace a snippet, optionally previewing/backing up the change.
+
+    Exact matches are preferred. Otherwise whitespace-tolerant line matching is
+    used when enabled; ambiguous matches require replace_all=true. Untouched
+    line endings and permissions are retained, and invalid UTF-8 is rejected.
+    """
     try:
         path = _safe_path(filepath)
-        if not os.path.exists(path):
-            return _error(f"File '{filepath}' does not exist.")
-        if os.path.getsize(path) > MAX_FILE_SCAN_BYTES:
-            return _error("Target file exceeds the 32 MiB edit limit")
-        snippet_bytes = (len(str(target_snippet or "").encode("utf-8"))
-                         + len(str(replacement_snippet or "").encode("utf-8")))
-        if snippet_bytes > MCP_MAX_REQUEST_BYTES:
+        target = "" if target_snippet is None else str(target_snippet)
+        replacement = "" if replacement_snippet is None else str(replacement_snippet)
+        target_bytes = len(target.encode("utf-8"))
+        replacement_bytes = len(replacement.encode("utf-8"))
+        if target_bytes + replacement_bytes > MCP_MAX_REQUEST_BYTES:
             return _error("Edit snippets exceed configured request size limit")
-        replace_all = _to_bool(replace_all, False)
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            content = f.read(MAX_FILE_SCAN_BYTES + 1)
-        if len(content.encode("utf-8")) > MAX_FILE_SCAN_BYTES:
-            return _error("Target file exceeds the 32 MiB edit limit")
-        if not target_snippet:
+        if not target:
             return _error("target_snippet must be a non-empty string")
-        count = content.count(target_snippet)
-        if count == 0:
+        replace_all = _to_bool(replace_all, False)
+        whitespace_flexible = _to_bool(whitespace_flexible, True)
+        original = _read_editable_text(path)
+        original_bytes = len(original.encode("utf-8"))
+        count = original.count(target)
+        match_mode = "exact"
+        preview_old, preview_new = target, replacement
+        if count:
+            if not replace_all and count > 1:
+                return _error(f"Target snippet appears {count} times. Set replace_all=true.",
+                              occurrences=count)
+            replacements = count if replace_all else 1
+            result_bytes = original_bytes + replacements * (replacement_bytes - target_bytes)
+            if result_bytes > _MAX_EDIT_OUTPUT_BYTES:
+                return _error("Edited file would exceed the 64 MiB write limit")
+            updated = original.replace(target, replacement, replacements)
+            count = replacements
+        elif whitespace_flexible:
+            target_lines = _normalized_snippet_lines(target)
+            if not target_lines or not any(target_lines):
+                return _error(f"Target snippet not found in {filepath}.")
+            matches = _flexible_snippet_matches(original, target_lines)
+            first = next(matches, None)
+            if first is None:
+                return _error(f"Target snippet not found in {filepath}.",
+                              hint="Matching is whitespace-tolerant but not fuzzy.")
+            if not replace_all:
+                occurrences = 1 + sum(1 for _ in matches)
+                if occurrences > 1:
+                    return _error(f"Target snippet matches {occurrences} locations. Set replace_all=true.",
+                                  occurrences=occurrences)
+                spans = iter((first,))
+            else:
+                spans = itertools.chain((first,), matches)
+            # Preserve indentation and line endings independently at each match.
+            # Overlapping matches are skipped, as with str.replace.
+            output = io.StringIO(newline="")
+            cursor = 0
+            result_bytes = 0
+            count = 0
+            for begin, finish in spans:
+                if begin < cursor:
+                    continue
+                matched_text = original[begin:finish]
+                first_line = next(_iter_text_lines(matched_text))[2]
+                first_ending = _line_ending(first_line)
+                first_body = first_line[:-len(first_ending)] if first_ending else first_line
+                if begin == 0 and first_body.startswith("\ufeff"):
+                    first_body = first_body[1:]
+                indent = first_body[:len(first_body) - len(first_body.lstrip())]
+                adjusted = replacement
+                if indent and adjusted and not adjusted[0].isspace():
+                    adjusted = indent + adjusted
+                    adjusted = "".join(
+                        line if not line.strip() or line.startswith(indent) else indent + line
+                        for _, _, line in _iter_text_lines(adjusted)
+                    )
+                adjusted = _prepare_line_replacement(adjusted, matched_text, original[max(0, begin - 2):begin])
+                adjusted = _preserve_file_bom(original, begin, finish, adjusted)
+                if count == 0:
+                    preview_old, preview_new = matched_text, adjusted
+                before = original[cursor:begin]
+                result_bytes += len(before.encode("utf-8")) + len(adjusted.encode("utf-8"))
+                if result_bytes > _MAX_EDIT_OUTPUT_BYTES:
+                    return _error("Edited file would exceed the 64 MiB write limit")
+                output.write(before)
+                output.write(adjusted)
+                cursor = finish
+                count += 1
+            suffix = original[cursor:]
+            result_bytes += len(suffix.encode("utf-8"))
+            if result_bytes > _MAX_EDIT_OUTPUT_BYTES:
+                return _error("Edited file would exceed the 64 MiB write limit")
+            output.write(suffix)
+            updated = output.getvalue()
+            match_mode = "whitespace-normalized"
+        else:
             return _error(f"Target snippet not found in {filepath}.")
-        if not replace_all and count > 1:
-            return _error(f"Target snippet appears {count} times. Set replace_all=true.", occurrences=count)
-        updated = content.replace(target_snippet, replacement_snippet) if replace_all \
-            else content.replace(target_snippet, replacement_snippet, 1)
-        if len(updated.encode("utf-8")) > MAX_FILE_SCAN_BYTES * 2:
-            return _error("Edited file would exceed the 64 MiB write limit")
-        _atomic_write(path, updated)
-        return _ok({"status": "success", "filepath": filepath,
-                    "replacements_made": count if replace_all else 1,
-                    "bytes_written": len(updated.encode("utf-8"))})
+        dry_run = _to_bool(dry_run, False)
+        backup = ""
+        if not dry_run:
+            if _to_bool(create_backup, False):
+                backup = _create_file_backup(path)
+            _atomic_write(path, updated, preserve_mode=True)
+        payload = {"status": "preview" if dry_run else "success", "filepath": filepath,
+                   "replacements_made": count, "match_mode": match_mode,
+                   "changed": updated != original, "dry_run": dry_run,
+                   "bytes_written": 0 if dry_run else result_bytes,
+                   "would_write_bytes": result_bytes, "backup": backup}
+        if dry_run:
+            payload["original_snippet"] = preview_old[:MAX_TEXT_CHARS]
+            payload["replacement_snippet"] = preview_new[:MAX_TEXT_CHARS]
+            payload["preview_truncated"] = (len(preview_old) > MAX_TEXT_CHARS
+                                            or len(preview_new) > MAX_TEXT_CHARS)
+        return _ok(payload)
     except Exception as exc:
         return _error(f"Error editing file: {exc}")
 
 
-def append_to_file(filepath: str, content: str) -> str:
-    """Append text to a file, creating it (and parents) when required."""
+def append_to_file(filepath: str, content: str, ensure_newline: bool = True) -> str:
+    """Append text to a file (creating parents); inserts a separator newline when needed."""
     try:
         path = _safe_path(filepath)
         content = "" if content is None else str(content)
-        content_bytes = len(content.encode("utf-8"))
+        ensure_newline = _to_bool(ensure_newline, True)
+        if os.path.exists(path) and not os.path.isfile(path):
+            raise ValueError("Destination is not a regular file")
+        current_size = os.path.getsize(path) if os.path.exists(path) else 0
+        prefix = ""
+        if ensure_newline and content and current_size:
+            # Never glue a new record onto the previous last line. Prefer the
+            # most recent newline style when it appears in the file's tail.
+            with open(path, "rb") as probe:
+                tail_start = max(0, current_size - 65536)
+                probe.seek(tail_start)
+                tail = probe.read(65536)
+                if tail[-1:] not in (b"\n", b"\r") and not content.startswith(("\n", "\r")):
+                    index = max(tail.rfind(b"\n"), tail.rfind(b"\r"))
+                    if index >= 0 and tail[index:index + 1] == b"\n":
+                        previous = tail[index - 1:index] if index else b""
+                        if index == 0 and tail_start:
+                            probe.seek(tail_start - 1)
+                            previous = probe.read(1)
+                        prefix = "\r\n" if previous == b"\r" else "\n"
+                    elif index >= 0:
+                        prefix = "\r"
+                    else:
+                        prefix = "\n"
+        payload_text = prefix + content
+        content_bytes = len(payload_text.encode("utf-8"))
         if content_bytes > MCP_MAX_REQUEST_BYTES:
             raise ValueError("Content exceeds configured write limit")
-        current_size = os.path.getsize(path) if os.path.exists(path) else 0
         if current_size + content_bytes > 64 * 1024 * 1024:
             raise ValueError("Appended file would exceed the 64 MiB file write limit")
         _ensure_parent(path)
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(content)
+        with open(path, "a", encoding="utf-8", newline="") as f:
+            f.write(payload_text)
         return _ok({"status": "success", "filepath": filepath,
-                    "bytes_appended": len(content.encode("utf-8")),
+                    "bytes_appended": content_bytes,
+                    "added_separator_newline": bool(prefix),
                     "size_bytes": os.path.getsize(path)})
     except Exception as exc:
         return _error(f"Error appending: {exc}")
+
+_DIRECTORY_SORTS = {"name", "name_desc", "size", "size_bytes", "modified", "mtime",
+                    "time", "type", "extension"}
 
 
 def list_directory(path: str = ".", show_hidden: bool = True, sort_by: str = "name") -> str:
@@ -2988,6 +3469,9 @@ def list_directory(path: str = ".", show_hidden: bool = True, sort_by: str = "na
         if not os.path.isdir(target):
             return _error(f"'{path}' is not a directory")
         show_hidden = _to_bool(show_hidden, True)
+        key = str(sort_by or "name").lower().strip()
+        if key not in _DIRECTORY_SORTS:
+            return _error(f"Unsupported sort_by '{sort_by}'", supported=sorted(_DIRECTORY_SORTS))
         items = []
         truncated = False
         entry_limit = 2000
@@ -3015,17 +3499,24 @@ def list_directory(path: str = ".", show_hidden: bool = True, sort_by: str = "na
                         "modified_time": time.ctime(stat_info.st_mtime),
                         "mode": oct(stat_info.st_mode & 0o777),
                     })
-        key = str(sort_by or "name").lower()
         if key in ("size", "size_bytes"):
-            items.sort(key=lambda i: i["size_bytes"], reverse=True)
+            items.sort(key=lambda i: (-i["size_bytes"], i["name"].lower()))
         elif key in ("modified", "mtime", "time"):
-            items.sort(key=lambda i: i["modified"], reverse=True)
+            items.sort(key=lambda i: -i["modified"])
         elif key == "type":
-            items.sort(key=lambda i: (i["type"], i["name"]))
-        return _ok({"path": target, "count": len(items), "truncated": truncated, "items": items})
+            items.sort(key=lambda i: (i["type"], i["name"].lower()))
+        elif key == "extension":
+            items.sort(key=lambda i: (os.path.splitext(i["name"])[1].lower(), i["name"].lower()))
+        elif key == "name_desc":
+            items.sort(key=lambda i: i["name"].lower(), reverse=True)
+        else:
+            # scandir order is filesystem-dependent; the default must still be sorted.
+            items.sort(key=lambda i: i["name"].lower())
+        return _ok({"path": target, "count": len(items), "truncated": truncated,
+                    "sort_by": key, "total_size_bytes": sum(i["size_bytes"] for i in items),
+                    "items": items})
     except Exception as exc:
         return _error(f"Error listing directory: {exc}")
-
 
 def file_stat(filepath: str) -> str:
     """Detailed metadata for a file or directory (size, times, mode, mime type)."""
@@ -3042,10 +3533,16 @@ def file_stat(filepath: str) -> str:
             "mode": oct(stat.st_mode & 0o777),
             "uid": stat.st_uid,
             "gid": stat.st_gid,
+            # POSIX st_ctime is inode-change time, not creation time; st_birthtime
+            # exists only on platforms that track it (macOS/BSD/some Linux FS).
             "created": stat.st_ctime,
+            "changed": stat.st_ctime,
+            "birth_time": getattr(stat, "st_birthtime", None),
             "modified": stat.st_mtime,
             "accessed": stat.st_atime,
             "modified_iso": _dt.datetime.fromtimestamp(stat.st_mtime).isoformat(),
+            "accessed_iso": _dt.datetime.fromtimestamp(stat.st_atime).isoformat(),
+            "created_iso_note": "created is st_ctime (inode change time) on POSIX",
             "is_symlink": os.path.islink(path),
             "mime_type": mime or "",
             "encoding": encoding or "",
@@ -3160,34 +3657,35 @@ def move_file(source: str, destination: str) -> str:
         return _error(str(exc))
 
 
-def file_checksum(filepath: str, algorithm: str = "sha256") -> str:
-    """Compute a file checksum with a validated hashlib algorithm."""
+def file_checksum(filepath: str, algorithm: str = "sha256", expected: str = "") -> str:
+    """Hash a file with a validated algorithm and optionally verify it against `expected`."""
     try:
-        path = _safe_path(filepath)
-        if not os.path.isfile(path):
-            return _error(f"File '{filepath}' not found")
-        size_bytes = os.path.getsize(path)
-        checksum_limit = _bounded_int(MAX_ARCHIVE_UNPACKED_BYTES, 256 * 1024 * 1024,
-                                     1024, 1024 * 1024 * 1024)
-        if size_bytes > checksum_limit:
-            return _error(f"File exceeds the {checksum_limit} byte checksum limit")
         alg = str(algorithm or "sha256").lower().strip().replace("-", "_")
         if alg not in hashlib.algorithms_available:
-            return _error(f"Unsupported algorithm '{algorithm}'",
+            return _error(f"Unsupported hash algorithm '{algorithm}'",
                           supported=sorted(hashlib.algorithms_guaranteed))
-        try:
-            hasher = hashlib.new(alg)
-        except ValueError as exc:
-            return _error(f"Unsupported algorithm '{algorithm}': {exc}")
+        path = _safe_path(filepath, must_exist=True)
+        if not os.path.isfile(path):
+            return _error("Path is not a regular file")
+        if os.path.getsize(path) > MAX_FILE_SCAN_BYTES * 8:
+            return _error("File exceeds the 256 MiB checksum limit")
+        hasher = hashlib.new(alg)
         with open(path, "rb") as f:
-            while chunk := f.read(1024 * 1024):
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
                 hasher.update(chunk)
-        digest = hasher.hexdigest() if hasattr(hasher, "hexdigest") else ""
-        return _ok({"filepath": filepath, "algorithm": alg, "checksum": digest,
-                    "size_bytes": size_bytes})
+        try:
+            digest = hasher.hexdigest()
+        except TypeError:
+            digest = hasher.hexdigest(32)
+        payload: Dict[str, Any] = {"filepath": filepath, "algorithm": alg, "checksum": digest,
+                                   "size_bytes": os.path.getsize(path)}
+        wanted = str(expected or "").strip().lower()
+        if wanted:
+            payload["expected"] = wanted
+            payload["matches"] = hmac.compare_digest(digest.lower(), wanted)
+        return _ok(payload)
     except Exception as exc:
-        return _error(str(exc))
-
+        return _error(f"file_checksum failed: {exc}")
 
 def search_files(directory: str = ".", pattern: str = "*", max_depth: int = 5,
                  max_results: int = 200, include_dirs: bool = False) -> str:
@@ -3227,13 +3725,18 @@ def search_files(directory: str = ".", pattern: str = "*", max_depth: int = 5,
                         continue
                     is_dir = entry.is_dir(follow_symlinks=False)
                     info = entry.stat(follow_symlinks=False)
+                    relative = os.path.relpath(entry.path, base).replace(os.sep, "/")
+                    # Match the basename (classic glob) and the path relative to the
+                    # search root, so "sub/*.py" and "**/test_*.py" also work.
+                    hit = (fnmatch.fnmatchcase(entry.name, pattern)
+                           or fnmatch.fnmatchcase(relative, pattern))
                     if is_dir:
-                        if include_dirs and fnmatch.fnmatchcase(entry.name, pattern):
+                        if include_dirs and hit:
                             matches.append({"path": entry.path, "name": entry.name,
                                             "type": "directory", "size_bytes": 0})
                         if depth < max_depth:
                             child_directories.append((entry.path, depth + 1))
-                    elif stat.S_ISREG(info.st_mode) and fnmatch.fnmatchcase(entry.name, pattern):
+                    elif stat.S_ISREG(info.st_mode) and hit:
                         matches.append({"path": entry.path, "name": entry.name,
                                         "type": "file", "size_bytes": info.st_size})
                 except OSError:
@@ -3456,6 +3959,8 @@ def disk_usage(path: str = ".", top_n: int = 15) -> str:
         scanned = 0
         entries_scanned = 0
         truncated = False
+        pruned_directories = 0
+        pruned_names: Set[str] = set()
         pending_directories = [base]
         while pending_directories and not truncated:
             root = pending_directories.pop()
@@ -3472,6 +3977,9 @@ def disk_usage(path: str = ".", top_n: int = 15) -> str:
                         if entry.is_dir(follow_symlinks=False):
                             if entry.name not in {".git", "node_modules", "__pycache__"}:
                                 child_directories.append(entry.path)
+                            else:
+                                pruned_directories += 1
+                                pruned_names.add(entry.name)
                             continue
                         if not entry.is_file(follow_symlinks=False):
                             continue
@@ -3489,6 +3997,11 @@ def disk_usage(path: str = ".", top_n: int = 15) -> str:
             "files_scanned": min(scanned, 200000),
             "truncated": truncated,
             "total_size": _human_bytes(sum(s for s, _ in sizes)),
+            "total_size_bytes": sum(s for s, _ in sizes),
+            "total_size_complete": not truncated and not pruned_directories,
+            "excluded_directories": {"count": pruned_directories,
+                                      "names": sorted(pruned_names),
+                                      "reason": "VCS/cache/build directories are not traversed"},
             "largest": [{"path": p, "size": _human_bytes(s), "size_bytes": s} for s, p in sizes[:top_n]],
         })
     except Exception as exc:
@@ -3836,7 +4349,7 @@ def apply_patch(filepath: str, patch: str, mode: str = "auto") -> str:
         stripped = patch_text.strip()
         looks_like_diff = stripped.startswith(("---", "diff ", "Index:", "@@"))
         if mode == "replace" or (mode == "auto" and not looks_like_diff and not os.path.exists(path)):
-            _atomic_write(path, patch_text)
+            _atomic_write(path, patch_text, preserve_mode=True)
             return _ok({"status": "success", "mode": "full_replace", "filepath": filepath,
                         "bytes_written": len(patch_text.encode("utf-8"))})
         if not looks_like_diff:
@@ -4606,14 +5119,14 @@ def safe_execute_python(code: str, timeout_seconds: int = 15, memory_mb: int = 2
 
 
 def process_list(filter_name: str = "", max_results: int = 50) -> str:
-    """List running processes (psutil when available, otherwise `ps aux`)."""
+    """List running processes sorted by memory/CPU use (psutil when available, else `ps`)."""
     try:
         limit = _bounded_int(max_results, 50, 1, 500)
         needle = str(filter_name or "").lower().strip()
         if HAS_PSUTIL:
             rows = []
             for proc in psutil.process_iter(["pid", "name", "username", "cpu_percent",
-                                             "memory_percent", "status", "create_time"]):
+                                             "memory_percent", "status"]):
                 with contextlib.suppress(Exception):
                     info = proc.info
                     if needle and needle not in str(info.get("name", "")).lower():
@@ -4623,10 +5136,14 @@ def process_list(filter_name: str = "", max_results: int = 50) -> str:
                                  "cpu_percent": info.get("cpu_percent"),
                                  "memory_percent": round(info.get("memory_percent") or 0, 2),
                                  "status": info.get("status")})
-                if len(rows) >= limit:
-                    break
-            rows.sort(key=lambda r: r.get("memory_percent") or 0, reverse=True)
-            return _ok({"source": "psutil", "count": len(rows), "processes": rows})
+                    if len(rows) > 5000:  # hard bound on collection, not on ordering
+                        break
+            # Sort *before* truncating so the heaviest processes are actually returned.
+            rows.sort(key=lambda r: (r.get("memory_percent") or 0, r.get("cpu_percent") or 0),
+                      reverse=True)
+            return _ok({"source": "psutil", "count": len(rows), "returned": min(limit, len(rows)),
+                        "sorted_by": "memory_percent", "truncated": len(rows) > limit,
+                        "processes": rows[:limit]})
         if not shutil.which("ps"):
             return _error("Neither psutil nor `ps` is available")
         env = {"PATH": os.getenv("PATH", "/usr/bin:/bin"), "HOME": SANDBOX_ROOT,
@@ -4637,14 +5154,34 @@ def process_list(filter_name: str = "", max_results: int = 50) -> str:
         if result["exit_code"] != 0:
             return _error(result["stderr"].strip() or "ps failed")
         lines = result["stdout"].splitlines()
-        rows = lines[1:] if lines else []
-        if needle:
-            rows = [line for line in rows if needle in line.lower()]
-        return _ok({"source": "ps", "count": len(rows), "output": rows[:limit],
-                    "truncated": result["stdout_truncated"] or len(rows) > limit})
+        parsed: List[Dict[str, Any]] = []
+        for line in lines[1:] if lines else []:
+            fields = line.split()
+            if len(fields) < 6:
+                continue
+            # From the right: state, %MEM, %CPU, user; everything in between is comm.
+            entry = {"pid": fields[0], "command": " ".join(fields[1:-4]),
+                     "user": fields[-4], "cpu_percent": fields[-3],
+                     "memory_percent": fields[-2], "state": fields[-1]}
+            if needle and needle not in line.lower():
+                continue
+            with contextlib.suppress(ValueError):
+                entry["memory_percent"] = float(entry["memory_percent"])
+            with contextlib.suppress(ValueError):
+                entry["cpu_percent"] = float(entry["cpu_percent"])
+            parsed.append(entry)
+        parsed.sort(key=lambda r: (r["memory_percent"] if isinstance(r["memory_percent"], float) else 0,
+                                   r["cpu_percent"] if isinstance(r["cpu_percent"], float) else 0),
+                    reverse=True)
+        selected = parsed[:limit]
+        return _ok({"source": "ps", "count": len(parsed), "returned": len(selected),
+                    "sorted_by": "memory_percent", "truncated": result["stdout_truncated"] or len(parsed) > limit,
+                    "processes": selected,
+                    "output": [f"{p['pid']} {p['command']} {p['user']} "
+                               f"{p['cpu_percent']} {p['memory_percent']} {p['state']}"
+                               for p in selected]})
     except Exception as exc:
         return _error(str(exc))
-
 
 # ---------------------------------------------------------------------------
 # Networking & Web Tools
@@ -4690,28 +5227,43 @@ def _parse_headers_arg(headers: Any) -> Dict[str, str]:
     return validated
 
 
+_DEFAULT_REQUEST_HEADERS = {"User-Agent": USER_AGENT, "Accept": "*/*"}
+
+
 def http_request(url: str, method: str = "GET", headers: str = "{}", data: str = "",
-                 timeout_seconds: int = 0, max_response_chars: int = 5000) -> str:
+                 timeout_seconds: int = 0, max_response_chars: int = 5000,
+                 allow_redirects: bool = True) -> str:
     """Perform an SSRF-checked HTTP request and return status, headers and body."""
     try:
         method = str(method or "GET").upper()
         if method not in {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}:
             return _error("Unsupported HTTP method", allowed=["GET", "POST", "PUT", "PATCH",
                                                               "DELETE", "HEAD", "OPTIONS"])
-        req_headers = _parse_headers_arg(headers)
+        allow_redirects = _to_bool(allow_redirects, True)
+        req_headers = dict(_DEFAULT_REQUEST_HEADERS)
+        # Client-supplied headers win over the defaults (case-insensitively).
+        for key, value in _parse_headers_arg(headers).items():
+            for existing in [k for k in req_headers if k.lower() == key.lower()]:
+                req_headers.pop(existing)
+            req_headers[key] = value
         body = str(data).encode("utf-8") if data else None
         if body and len(body) > MCP_MAX_REQUEST_BYTES:
             return _error("Request body exceeds limit")
+        if body and not any(k.lower() == "content-type" for k in req_headers):
+            req_headers["Content-Type"] = "application/x-www-form-urlencoded"
         max_chars = _bounded_int(max_response_chars, 5000, 100, MAX_TEXT_CHARS)
         response_byte_limit = min(MAX_HTTP_BYTES, max(1024, max_chars * 4))
         timeout = _bounded_int(timeout_seconds, HTTP_TIMEOUT, 1, 300) if timeout_seconds else HTTP_TIMEOUT
+        redirects = 6 if allow_redirects else 0
         try:
             result = _http_fetch(url, method=method, headers=req_headers, data=body,
-                                 timeout=timeout, max_bytes=response_byte_limit)
+                                 timeout=timeout, max_bytes=response_byte_limit,
+                                 max_redirects=redirects)
             status, resp_headers = result["status"], result["headers"]
             text, final_url = result["text"], result["url"]
             truncated = result["truncated"]
             content_type = result["content_type"]
+            elapsed_ms = result.get("elapsed_ms")
         except urllib.error.HTTPError as exc:
             if str(getattr(exc, "reason", "")).startswith("Blocked redirect:"):
                 return _error(f"Blocked redirect: {exc.reason}", status=exc.code)
@@ -4721,6 +5273,7 @@ def http_request(url: str, method: str = "GET", headers: str = "{}", data: str =
             content_type = resp_headers.get("content-type", "")
             text = _decode_response(raw, content_type)
             final_url = getattr(exc, "url", None) or url
+            elapsed_ms = None
         payload: Dict[str, Any] = {
             "ok": 200 <= int(status) < 400,
             "status_code": status,
@@ -4729,8 +5282,11 @@ def http_request(url: str, method: str = "GET", headers: str = "{}", data: str =
             "content_type": content_type,
             "headers": resp_headers,
             "body_truncated": truncated or len(text) > max_chars,
+            "redirected": (final_url or "").rstrip("/") != str(url).rstrip("/"),
             "response": text[:max_chars],
         }
+        if elapsed_ms is not None:
+            payload["elapsed_ms"] = elapsed_ms
         if "json" in content_type.lower():
             if not truncated and len(text) <= 1024 * 1024:
                 with contextlib.suppress(Exception):
@@ -4741,8 +5297,8 @@ def http_request(url: str, method: str = "GET", headers: str = "{}", data: str =
     except Exception as exc:
         return _error(str(exc))
 
-
-def fetch_json_api(url: str, headers: str = "{}", method: str = "GET", data: str = "") -> str:
+def fetch_json_api(url: str, headers: str = "{}", method: str = "GET", data: str = "",
+                   timeout_seconds: int = 0) -> str:
     """Call a JSON API and return the parsed document."""
     try:
         method = str(method or "GET").upper()
@@ -4758,8 +5314,9 @@ def fetch_json_api(url: str, headers: str = "{}", method: str = "GET", data: str
             if len(body) > MCP_MAX_REQUEST_BYTES:
                 return _error("Request body exceeds limit")
             req_headers.setdefault("Content-Type", "application/json")
+        timeout = _bounded_int(timeout_seconds, HTTP_TIMEOUT, 1, 300) if timeout_seconds else HTTP_TIMEOUT
         result = _http_fetch(url, method=method, headers=req_headers, data=body,
-                             timeout=HTTP_TIMEOUT, max_bytes=min(MAX_HTTP_BYTES, 1024 * 1024),
+                             timeout=timeout, max_bytes=min(MAX_HTTP_BYTES, 1024 * 1024),
                              strict_size=True)
         try:
             parsed = json.loads(result["text"])
@@ -4776,7 +5333,7 @@ def fetch_json_api(url: str, headers: str = "{}", method: str = "GET", data: str
 
 
 def web_download_file(url: str, destination_filepath: str, max_bytes: int = 0,
-                      overwrite: bool = True) -> str:
+                      overwrite: bool = True, timeout_seconds: int = 0) -> str:
     """Stream a remote file to disk atomically; fail loudly instead of truncating."""
     temp_path = ""
     try:
@@ -4792,8 +5349,11 @@ def web_download_file(url: str, destination_filepath: str, max_bytes: int = 0,
         fd, temp_path = tempfile.mkstemp(prefix=".mts-download-", dir=os.path.dirname(dst) or ".")
         digest = hashlib.sha256()
         total = 0
+        timeout = max(_bounded_int(timeout_seconds, max(HTTP_TIMEOUT, 30), 1, 600),
+                      HTTP_TIMEOUT) if timeout_seconds else max(HTTP_TIMEOUT, 30)
+        started = time.monotonic()
         with os.fdopen(fd, "wb") as out:
-            with _get_opener().open(req, timeout=max(HTTP_TIMEOUT, 30)) as resp:
+            with _get_opener().open(req, timeout=timeout) as resp:
                 _assert_safe_remote(resp.geturl())
                 declared = resp.headers.get("Content-Length")
                 if declared and declared.isdigit() and int(declared) > limit:
@@ -4819,9 +5379,12 @@ def web_download_file(url: str, destination_filepath: str, max_bytes: int = 0,
             os.unlink(temp_path)
         temp_path = ""
         _bump("bytes_downloaded", total)
+        elapsed = time.monotonic() - started
         return _ok({"status": "success", "url": url, "final_url": final_url, "saved_to": dst,
                     "size_bytes": total, "size_human": _human_bytes(total),
-                    "sha256": digest.hexdigest(), "content_type": content_type})
+                    "sha256": digest.hexdigest(), "content_type": content_type,
+                    "elapsed_ms": round(elapsed * 1000, 2),
+                    "throughput_kbps": round(total / 1024 / elapsed, 2) if elapsed > 0 else None})
     except Exception as exc:
         if temp_path:
             with contextlib.suppress(OSError):
@@ -4963,7 +5526,7 @@ def check_url_status(url: str, follow_redirects: bool = True) -> str:
     """HEAD/GET a URL and report the status code, timing and final destination."""
     try:
         target = _assert_safe_remote(url)
-        started = time.time()
+        started = time.monotonic()
         opener = _build_opener(6 if _to_bool(follow_redirects, True) else 0)
 
         def attempt(method: str):
@@ -4999,7 +5562,7 @@ def check_url_status(url: str, follow_redirects: bool = True) -> str:
             "url": url,
             "status_code": status,
             "status_class": f"{int(status) // 100}xx" if status else "unknown",
-            "response_time_ms": round((time.time() - started) * 1000, 2),
+            "response_time_ms": round((time.monotonic() - started) * 1000, 2),
             "final_url": final_url,
             "redirected": final_url.rstrip("/") != target.rstrip("/"),
             "content_type": headers.get("content-type", ""),
@@ -5285,11 +5848,11 @@ def port_check(host: str, ports: str = "80,443", timeout_seconds: int = 3) -> st
         timeout = _bounded_int(timeout_seconds, 3, 1, 15)
 
         def probe(port: int) -> Dict[str, Any]:
-            started = time.time()
+            started = time.monotonic()
             try:
                 with _create_pinned_socket(target, port, timeout):
                     return {"port": port, "open": True,
-                            "latency_ms": round((time.time() - started) * 1000, 2)}
+                            "latency_ms": round((time.monotonic() - started) * 1000, 2)}
             except Exception as exc:
                 return {"port": port, "open": False, "error": type(exc).__name__}
 
@@ -5548,8 +6111,38 @@ def extract_media_links(html: str, base_url: str = "", max_results: int = 500) -
         return _error(f"extract_media_links failed: {exc}")
 
 
+def _robots_pattern_matches(pattern: str, path: str) -> bool:
+    """Match a robots.txt rule against a path (supports '*' wildcards and a '$' anchor)."""
+    if not pattern:
+        return False
+    anchored = pattern.endswith("$")
+    body = pattern[:-1] if anchored else pattern
+    expression = "^" + ".*".join(re.escape(chunk) for chunk in body.split("*"))
+    if anchored:
+        expression += "$"
+    with contextlib.suppress(re.error):
+        return re.match(expression, path) is not None
+    return False
+
+
+def _robots_verdict(disallow: Sequence[str], allow: Sequence[str],
+                    path: str) -> Tuple[bool, str]:
+    """Longest-match-wins evaluation (RFC 9309); Allow wins ties."""
+    best_length = -1
+    allowed, matched_rule = True, ""
+    for kind, rules in (("disallow", disallow), ("allow", allow)):
+        for pattern in rules:
+            if _robots_pattern_matches(pattern, path):
+                length = len(pattern)
+                if length > best_length or (length == best_length and kind == "allow"):
+                    best_length = length
+                    allowed = kind == "allow"
+                    matched_rule = pattern
+    return allowed, matched_rule
+
+
 def parse_robots_txt(text: str = "", user_agent: str = "*", url: str = "") -> str:
-    """Parse robots.txt rules for a user agent (pass text= or url= to fetch it)."""
+    """Parse robots.txt rules for a user agent and optionally evaluate a URL against them."""
     try:
         content = str(text or "")
         source = "inline"
@@ -5607,13 +6200,28 @@ def parse_robots_txt(text: str = "", user_agent: str = "*", url: str = "") -> st
             if any(a == "*" or a.lower() in ua or ua in a.lower() for a in group["agents"]):
                 selected.extend(group["directives"])
                 matched_agents.extend(group["agents"])
-        return _ok({"source": source, "user_agent": user_agent,
-                    "matched_agent_groups": matched_agents,
-                    "disallow": [d["value"] for d in selected if d["directive"] == "disallow"],
-                    "allow": [d["value"] for d in selected if d["directive"] == "allow"],
-                    "crawl_delay": next((d["value"] for d in selected if d["directive"] == "crawl-delay"), None),
-                    "sitemaps": sitemaps, "truncated": content_truncated or lines_truncated,
-                    "directives": selected})
+        disallow = [d["value"] for d in selected if d["directive"] == "disallow"]
+        allow = [d["value"] for d in selected if d["directive"] == "allow"]
+        payload: Dict[str, Any] = {
+            "source": source, "user_agent": user_agent,
+            "matched_agent_groups": matched_agents,
+            "disallow": disallow, "allow": allow,
+            "crawl_delay": next((d["value"] for d in selected if d["directive"] == "crawl-delay"), None),
+            "sitemaps": sitemaps, "truncated": content_truncated or lines_truncated,
+            "directives": selected,
+        }
+        if url:
+            checked_path = ""
+            with contextlib.suppress(ValueError):
+                parts = urllib.parse.urlsplit(_validated_http_url(url))
+                checked_path = parts.path or "/"
+                if parts.query:
+                    checked_path += "?" + parts.query
+            if checked_path:
+                allowed, matched_rule = _robots_verdict(disallow, allow, checked_path)
+                payload.update({"checked_path": checked_path, "allowed": allowed,
+                                "matched_rule": matched_rule})
+        return _ok(payload)
     except Exception as exc:
         return _error(f"parse_robots_txt failed: {exc}")
 
@@ -6052,6 +6660,86 @@ def regex_search(pattern: str, text: str, flags: str = "", max_matches: int = 20
         return _error(f"regex_search failed: {exc}")
 
 
+_REGEX_REPLACE_WORKER = r'''\
+import json, re, sys
+request = json.loads(sys.stdin.read())
+try:
+    flags = 0
+    for flag in request["flags"]:
+        flags |= {"i": re.I, "m": re.M, "s": re.S, "x": re.X, "a": re.A, "u": re.U}[flag]
+    compiled = re.compile(request["pattern"], flags)
+    result, replacements = compiled.subn(request["replacement"], request["text"],
+                                         count=request["count"])
+    print(json.dumps({
+        "replacements": replacements,
+        "total_length": len(result),
+        "truncated": len(result) > request["max_chars"],
+        "result": result[:request["max_chars"]],
+    }, ensure_ascii=False))
+except re.error as exc:
+    print(json.dumps({"error": str(exc)}))
+except Exception as exc:
+    print(json.dumps({"error": f"{type(exc).__name__}: {exc}"}))
+'''
+
+
+def regex_replace(pattern: str, replacement: str, text: str, flags: str = "",
+                  max_replacements: int = 0) -> str:
+    """Regex substitution with backreferences, run in a resource-limited worker process."""
+    try:
+        if not isinstance(pattern, str) or not pattern:
+            return _error("pattern must be a non-empty string")
+        if len(pattern) > 2000:
+            return _error("pattern is too long (max 2000 chars)")
+        if not isinstance(replacement, str):
+            replacement = str(replacement if replacement is not None else "")
+        if len(replacement) > 20000:
+            return _error("replacement is too long (max 20,000 chars)")
+        flag_map = {"i": re.I, "m": re.M, "s": re.S, "x": re.X, "a": re.A, "u": re.U}
+        normalized_flags = str(flags or "").lower()
+        for char in normalized_flags:
+            if char not in flag_map:
+                return _error(f"Unsupported regex flag '{char}'", supported=sorted(flag_map))
+        if _regex_has_nested_repeats(pattern):
+            return _error("Pattern contains nested/ambiguous repetitions that may cause excessive backtracking")
+        content = str(text if text is not None else "")
+        if len(content) > MAX_TEXT_CHARS:
+            return _error(f"text exceeds the {MAX_TEXT_CHARS} character replacement limit")
+        count = _bounded_int(max_replacements, 0, 0, 100000)
+        clean_env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "PYTHONHASHSEED": "0",
+                     "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+        request = {"pattern": pattern, "replacement": replacement, "text": content,
+                   "flags": normalized_flags, "count": count, "max_chars": MAX_TEXT_CHARS * 4}
+        proc = _run_subprocess(
+            [sys.executable or "python3", "-I", "-S", "-c", _REGEX_REPLACE_WORKER],
+            timeout=5, cwd=tempfile.gettempdir(), env=clean_env,
+            cpu_seconds=5, address_space_mb=256, file_size_mb=1, max_output_bytes=1_000_000,
+            stdin_text=json.dumps(request, ensure_ascii=False),
+        )
+        if proc["exit_code"] != 0:
+            return _error(f"Regex worker exited abnormally ({proc['exit_code']}): "
+                          f"{proc['stderr'][-1000:]}")
+        try:
+            result = json.loads(proc["stdout"])
+        except json.JSONDecodeError:
+            return _error("Regex worker returned an invalid or oversized result")
+        if not isinstance(result, dict):
+            return _error("Regex worker returned a non-object result")
+        if result.get("error"):
+            return _error(f"Invalid regular expression or replacement: {result['error']}")
+        return _ok({"pattern": pattern, "flags": normalized_flags,
+                    "max_replacements": count or "all",
+                    "replacements": result.get("replacements", 0),
+                    "changed": bool(result.get("replacements")),
+                    "total_length": result.get("total_length", 0),
+                    "truncated": result.get("truncated", False),
+                    "result": result.get("result", "")})
+    except subprocess.TimeoutExpired:
+        return _error("Regex replacement exceeded its 5 second time limit")
+    except Exception as exc:
+        return _error(f"regex_replace failed: {exc}")
+
+
 def base64_encode_decode(text: str, mode: str = "encode", url_safe: bool = False) -> str:
     """Base64 encode or decode a string (standard or URL-safe alphabet)."""
     try:
@@ -6070,7 +6758,11 @@ def base64_encode_decode(text: str, mode: str = "encode", url_safe: bool = False
         payload = str(text).strip()
         if len(payload) > MAX_TEXT_CHARS * 4:
             return _error("base64 input exceeds the configured conversion limit")
-        payload += "=" * (-len(payload) % 4)
+        # PEM/JSON-wrapped base64 arrives in 64/76-character lines; strip only line
+        # breaks, so interior spaces (still malformed) continue to be rejected.
+        stripped = payload.replace("\r", "").replace("\n", "")
+        line_breaks = len(payload) - len(stripped)
+        payload = stripped + "=" * (-len(stripped) % 4)
         raw = base64.b64decode(payload.encode("ascii"),
                                 altchars=b"-_" if (url_safe or "-" in payload or "_" in payload) else None,
                                 validate=True)
@@ -6082,7 +6774,8 @@ def base64_encode_decode(text: str, mode: str = "encode", url_safe: bool = False
         except UnicodeDecodeError:
             decoded = raw.hex()
             binary = True
-        return _ok({"mode": "decode", "result": decoded, "is_binary": binary, "bytes": len(raw)})
+        return _ok({"mode": "decode", "result": decoded, "is_binary": binary, "bytes": len(raw),
+                    "line_breaks_stripped": line_breaks})
     except (binascii.Error, ValueError) as exc:
         return _error(f"base64_encode_decode failed: invalid base64 ({exc})")
     except Exception as exc:
@@ -6090,53 +6783,80 @@ def base64_encode_decode(text: str, mode: str = "encode", url_safe: bool = False
 
 
 def url_encode_decode(text: str, mode: str = "encode", component: bool = True) -> str:
-    """Percent-encode or decode a URL or query component."""
+    """Percent-encode or decode a URL or query component ('+' becomes a space only in components)."""
     try:
         mode = str(mode or "encode").lower().strip()
         text = str(text)
+        component = _to_bool(component, True)
         if len(text.encode("utf-8")) > MAX_TEXT_CHARS * 4:
             return _error("text exceeds the configured URL conversion limit")
         if mode.startswith("enc"):
-            safe = "" if _to_bool(component, True) else "/:?#[]@!$&'()*+,;="
+            safe = "" if component else "/:?#[]@!$&'()*+,;="
             encoded = urllib.parse.quote(text, safe=safe)
             if len(encoded) > MAX_TEXT_CHARS * 4:
                 return _error("encoded output exceeds the configured URL conversion limit")
-            return _ok({"mode": "encode", "result": encoded})
+            return _ok({"mode": "encode", "result": encoded, "component": component})
         if mode.startswith("dec") or mode == "decode":
-            return _ok({"mode": "decode", "result": urllib.parse.unquote_plus(text)})
+            # unquote_plus treats "+" as a space, which is only correct for form/query
+            # components. Decoding a full URL or path must leave literal "+" intact.
+            decoder = urllib.parse.unquote_plus if component else urllib.parse.unquote
+            return _ok({"mode": "decode", "result": decoder(text), "component": component})
         return _error("mode must be 'encode' or 'decode'")
     except Exception as exc:
         return _error(f"url_encode_decode failed: {exc}")
 
 
-def hash_text(text: str, algorithm: str = "sha256", hmac_key: str = "") -> str:
-    """Hash a string (optionally as an HMAC) with a validated algorithm."""
+def hash_text(text: str, algorithm: str = "sha256", hmac_key: str = "",
+              length: int = 0) -> str:
+    """Hash a string (optionally as an HMAC) with a validated algorithm; `length` sets SHAKE output."""
     try:
         alg = str(algorithm or "sha256").lower().strip().replace("-", "_")
         if alg not in hashlib.algorithms_available:
             return _error(f"Unsupported algorithm '{algorithm}'",
                           supported=sorted(hashlib.algorithms_guaranteed))
         raw = str(text).encode("utf-8")
+        is_xof = alg.startswith("shake")
         if hmac_key:
+            if is_xof:
+                return _error(f"HMAC is not defined for the extendable-output function '{alg}'")
             digest = hmac.new(str(hmac_key).encode("utf-8"), raw, alg).hexdigest()
-            return _ok({"algorithm": alg, "hmac": True, "digest": digest})
+            return _ok({"algorithm": alg, "hmac": True, "digest": digest,
+                        "input_bytes": len(raw), "digest_bytes": len(digest) // 2})
         hasher = hashlib.new(alg, raw)
-        try:
-            digest = hasher.hexdigest()
-        except TypeError:  # shake_* need a length
-            digest = hasher.hexdigest(32)  # type: ignore[call-arg]
-        return _ok({"algorithm": alg, "hmac": False, "digest": digest, "input_bytes": len(raw)})
+        if is_xof:
+            size = _bounded_int(length, 32, 16, 512)
+            digest = hasher.hexdigest(size)
+            return _ok({"algorithm": alg, "hmac": False, "digest": digest,
+                        "input_bytes": len(raw), "digest_bytes": size,
+                        "extendable_output": True})
+        digest = hasher.hexdigest()
+        return _ok({"algorithm": alg, "hmac": False, "digest": digest,
+                    "input_bytes": len(raw), "digest_bytes": len(digest) // 2})
     except Exception as exc:
         return _error(f"hash_text failed: {exc}")
 
+_UUID_NAMESPACES = {"dns": uuid.NAMESPACE_DNS, "url": uuid.NAMESPACE_URL,
+                    "oid": uuid.NAMESPACE_OID, "x500": uuid.NAMESPACE_X500}
 
-def uuid_generate(version: int = 4, count: int = 1, namespace_name: str = "") -> str:
-    """Generate UUIDs (v1, v4, or v5 with a DNS namespace name)."""
+
+def uuid_generate(version: int = 4, count: int = 1, namespace_name: str = "",
+                  namespace: str = "dns") -> str:
+    """Generate UUIDs (v1, v4, or deterministic v5 in the dns/url/oid/x500/literal namespace)."""
     try:
         version = _bounded_int(version, 4, 1, 5)
         if version not in (1, 4, 5):
             return _error("version must be one of 1, 4 or 5", supported=[1, 4, 5])
         count = _bounded_int(count, 1, 1, 100)
+        key = str(namespace or "dns").strip().lower()
+        if key in _UUID_NAMESPACES:
+            namespace_uuid = _UUID_NAMESPACES[key]
+        else:
+            try:
+                namespace_uuid = uuid.UUID(key)
+            except (ValueError, AttributeError):
+                return _error(f"Unknown namespace '{namespace}'",
+                              supported=sorted(_UUID_NAMESPACES) + ["<uuid>"],
+                              hint="Pass a preset name or a literal UUID")
         values = []
         for _ in range(count):
             if version == 1:
@@ -6144,20 +6864,28 @@ def uuid_generate(version: int = 4, count: int = 1, namespace_name: str = "") ->
             elif version == 5:
                 if not namespace_name:
                     return _error("version 5 requires namespace_name")
-                values.append(str(uuid.uuid5(uuid.NAMESPACE_DNS, str(namespace_name))))
+                values.append(str(uuid.uuid5(namespace_uuid, str(namespace_name))))
             else:
                 values.append(str(uuid.uuid4()))
-        return _ok({"version": version, "count": len(values), "uuids": values, "uuid": values[0]})
+        payload = {"version": version, "count": len(values), "uuids": values, "uuid": values[0]}
+        if version == 5:
+            payload.update({"namespace": key, "namespace_uuid": str(namespace_uuid),
+                            "namespace_name": str(namespace_name)})
+        return _ok(payload)
     except Exception as exc:
         return _error(f"uuid_generate failed: {exc}")
 
+_AMBIGUOUS_CHARS = set("0Oo1lI5S2Z8B")
 
-def random_string(length: int = 32, charset: str = "alphanumeric", count: int = 1) -> str:
+
+def random_string(length: int = 32, charset: str = "alphanumeric", count: int = 1,
+                  exclude_ambiguous: bool = False) -> str:
     """Generate cryptographically strong random strings/tokens."""
     try:
         import secrets
         length = _bounded_int(length, 32, 1, 4096)
         count = _bounded_int(count, 1, 1, 100)
+        exclude_ambiguous = _to_bool(exclude_ambiguous, False)
         charset = str(charset or "alphanumeric")
         if len(charset) > 4096:
             return _error("custom charset exceeds 4,096 characters")
@@ -6167,30 +6895,85 @@ def random_string(length: int = 32, charset: str = "alphanumeric", count: int = 
             "digits": string.digits,
             "hex": string.hexdigits.lower()[:16],
             "urlsafe": string.ascii_letters + string.digits + "-_",
-            "password": string.ascii_letters + string.digits + "!@#$%^&*()-_=+[]{}",
+            "password": string.ascii_letters + string.digits + "!@#$%^&*()-_=+[]{}:,.?",
         }
-        alphabet = alphabets.get(str(charset or "alphanumeric").lower())
-        if alphabet is None:
+        preset = str(charset or "alphanumeric").lower()
+        alphabet = alphabets.get(preset)
+        custom = alphabet is None
+        if custom:
             alphabet = str(charset)
             if len(set(alphabet)) < 2:
                 return _error("charset must be a preset name or contain at least 2 characters",
                               presets=sorted(alphabets))
-        values = ["".join(secrets.choice(alphabet) for _ in range(length)) for _ in range(count)]
-        return _ok({"length": length, "count": count, "values": values, "value": values[0]})
+        excluded = ""
+        if exclude_ambiguous:
+            excluded = "".join(sorted(set(alphabet) & _AMBIGUOUS_CHARS))
+            alphabet = "".join(ch for ch in alphabet if ch not in _AMBIGUOUS_CHARS)
+            if len(set(alphabet)) < 2:
+                return _error("charset has too few characters once ambiguous ones are excluded",
+                              excluded=excluded)
+        groups = []
+        if preset in ("password", "alphanumeric", "urlsafe") and not custom:
+            groups = [string.ascii_lowercase, string.ascii_uppercase, string.digits]
+            if preset == "password":
+                groups.append("!@#$%^&*()-_=+[]{}:,.?")
+            groups = ["".join(ch for ch in group if ch in alphabet) for group in groups]
+            groups = [group for group in groups if group]
+        values: List[str] = []
+        for _ in range(count):
+            token = [secrets.choice(alphabet) for _ in range(length)]
+            # Guarantee that every character class appears, using distinct
+            # positions so a later class cannot overwrite an earlier one.
+            reserved: Set[int] = set()
+            for group in groups[:length]:
+                present = next((index for index, char in enumerate(token)
+                                if char in group and index not in reserved), None)
+                if present is not None:
+                    reserved.add(present)
+                    continue
+                free = [index for index in range(length) if index not in reserved]
+                if not free:
+                    break
+                slot = free[secrets.randbelow(len(free))]
+                token[slot] = secrets.choice(group)
+                reserved.add(slot)
+            values.append("".join(token))
+        payload = {"length": length, "count": count, "values": values, "value": values[0]}
+        if excluded:
+            payload["excluded_ambiguous"] = excluded
+        if groups:
+            payload["character_classes"] = len(groups)
+        return _ok(payload)
     except Exception as exc:
         return _error(f"random_string failed: {exc}")
 
-
-def current_datetime(timezone_offset_hours: float = 0.0, format: str = "") -> str:
-    """Current date/time in UTC, local time and epoch seconds."""
+def current_datetime(timezone_offset_hours: float = 0.0, format: str = "",
+                     timezone: str = "") -> str:
+    """Current date/time in UTC, local time and epoch seconds (offset or IANA timezone)."""
     try:
         now_utc = _dt.datetime.now(_dt.timezone.utc)
-        requested_offset = float(timezone_offset_hours or 0)
-        if not math.isfinite(requested_offset):
-            return _error("timezone_offset_hours must be a finite number")
-        offset_hours = max(-14.0, min(requested_offset, 14.0))
-        offset = _dt.timezone(_dt.timedelta(hours=offset_hours))
-        shifted = now_utc.astimezone(offset)
+        requested_tz = str(timezone or "").strip()
+        tz_label = "UTC"
+        if requested_tz:
+            try:
+                from zoneinfo import ZoneInfo  # Python 3.9+ (tzdata/OS database)
+            except ImportError:  # pragma: no cover - very old interpreter
+                return _error("IANA timezones require Python 3.9+ (zoneinfo)")
+            try:
+                zone = ZoneInfo(requested_tz)
+            except Exception as exc:
+                return _error(f"Unknown timezone '{requested_tz}': {exc}",
+                              hint="Use an IANA name such as Europe/Berlin or America/New_York")
+            shifted = now_utc.astimezone(zone)
+            tz_label = requested_tz
+        else:
+            requested_offset = float(timezone_offset_hours or 0)
+            if not math.isfinite(requested_offset):
+                return _error("timezone_offset_hours must be a finite number")
+            offset_hours = max(-14.0, min(requested_offset, 14.0))
+            shifted = now_utc.astimezone(_dt.timezone(_dt.timedelta(hours=offset_hours)))
+            tz_label = f"UTC{offset_hours:+g}"
+        delta = shifted.utcoffset() or _dt.timedelta(0)
         payload = {
             "epoch_seconds": now_utc.timestamp(),
             "epoch_ms": int(now_utc.timestamp() * 1000),
@@ -6200,35 +6983,69 @@ def current_datetime(timezone_offset_hours: float = 0.0, format: str = "") -> st
             "utc_date": now_utc.strftime("%Y-%m-%d"),
             "weekday": now_utc.strftime("%A"),
             "week_number": now_utc.isocalendar()[1],
-            "timezone_offset_hours": offset_hours,
+            "iso_week": f"{now_utc.isocalendar()[0]}-W{now_utc.isocalendar()[1]:02d}",
+            "day_of_year": now_utc.timetuple().tm_yday,
+            "timezone": tz_label,
+            "timezone_offset_hours": round(delta.total_seconds() / 3600, 2),
+            "utc_offset": shifted.strftime("%z"),
+            "dst": bool(shifted.dst()),
+            "quarter": (now_utc.month - 1) // 3 + 1,
         }
         if format:
-            with contextlib.suppress(Exception):
+            try:
                 payload["formatted"] = shifted.strftime(str(format))
+            except (ValueError, TypeError, AttributeError) as exc:
+                payload["format_error"] = f"invalid strftime format: {exc}"
         return _ok(payload)
     except Exception as exc:
         return _error(f"current_datetime failed: {exc}")
 
+_TIMESTAMP_UNITS = {"auto": 0.0, "s": 1.0, "sec": 1.0, "seconds": 1.0,
+                    "ms": 1e3, "milliseconds": 1e3, "us": 1e6, "microseconds": 1e6,
+                    "ns": 1e9, "nanoseconds": 1e9}
 
-def timestamp_convert(value: str, to_format: str = "iso") -> str:
-    """Convert between epoch seconds/milliseconds and ISO-8601 timestamps."""
+
+def _auto_epoch_divisor(magnitude: float) -> float:
+    """Guess whether an epoch number is in seconds, milliseconds, microseconds or nanoseconds."""
+    if magnitude >= 1e17:
+        return 1e9
+    if magnitude >= 1e14:
+        return 1e6
+    if magnitude >= 1e11:
+        return 1e3
+    return 1.0
+
+
+def timestamp_convert(value: str, to_format: str = "iso", unit: str = "auto") -> str:
+    """Convert between epoch seconds/milliseconds/microseconds/nanoseconds and ISO-8601."""
     try:
         text = str(value or "").strip()
         if not text:
             return _error("value must be provided")
+        unit_key = str(unit or "auto").lower().strip()
+        if unit_key not in _TIMESTAMP_UNITS:
+            return _error("unit must be one of auto, s, ms, us or ns", supported=sorted(_TIMESTAMP_UNITS))
         dt_value: Optional[_dt.datetime] = None
+        assumed_utc = True
         if re.fullmatch(r"-?\d+(\.\d+)?", text):
             number = float(text)
-            if abs(number) > 1e11:  # milliseconds
-                number /= 1000.0
-            dt_value = _dt.datetime.fromtimestamp(number, _dt.timezone.utc)
+            if not math.isfinite(number):
+                return _error("value must be a finite number")
+            divisor = _TIMESTAMP_UNITS[unit_key] or _auto_epoch_divisor(abs(number))
+            seconds = number / divisor
+            if abs(seconds) > 253402300799:  # year 9999
+                return _error("timestamp is outside the representable date range")
+            dt_value = _dt.datetime.fromtimestamp(seconds, _dt.timezone.utc)
         else:
-            candidate = text.replace("Z", "+00:00")
+            candidate = text.replace("Z", "+00:00").replace("z", "+00:00")
             with contextlib.suppress(ValueError):
                 dt_value = _dt.datetime.fromisoformat(candidate)
+            if dt_value is not None and dt_value.tzinfo is not None:
+                assumed_utc = False
             if dt_value is None:
-                for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y",
-                            "%a, %d %b %Y %H:%M:%S %z", "%Y%m%d%H%M%S"):
+                for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d", "%d/%m/%Y",
+                            "%m/%d/%Y", "%a, %d %b %Y %H:%M:%S %z", "%a, %d %b %Y %H:%M:%S",
+                            "%Y%m%d%H%M%S", "%Y-%m-%dT%H:%M:%S.%f%z"):
                     with contextlib.suppress(ValueError):
                         dt_value = _dt.datetime.strptime(text, fmt)
                         break
@@ -6236,26 +7053,43 @@ def timestamp_convert(value: str, to_format: str = "iso") -> str:
             return _error(f"Could not parse timestamp: {value}")
         if dt_value.tzinfo is None:
             dt_value = dt_value.replace(tzinfo=_dt.timezone.utc)
-        result = {
+        utc_value = dt_value.astimezone(_dt.timezone.utc)
+        epoch_seconds = dt_value.timestamp()
+        age = time.time() - epoch_seconds
+        age_human = str(_dt.timedelta(seconds=int(abs(age))))
+        result: Dict[str, Any] = {
             "input": text,
+            "unit": unit_key,
+            "timezone_assumed_utc": assumed_utc,
             "iso": dt_value.isoformat(),
-            "epoch_seconds": dt_value.timestamp(),
-            "epoch_ms": int(dt_value.timestamp() * 1000),
-            "utc": dt_value.astimezone(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "epoch_seconds": epoch_seconds,
+            "epoch_ms": int(round(epoch_seconds * 1000)),
+            "epoch_us": int(round(epoch_seconds * 1_000_000)),
+            "utc": utc_value.strftime("%Y-%m-%d %H:%M:%S UTC"),
             "human": dt_value.strftime("%A, %d %B %Y %H:%M:%S %z"),
-            "age_seconds": round(time.time() - dt_value.timestamp(), 3),
+            "date": utc_value.strftime("%Y-%m-%d"),
+            "time": utc_value.strftime("%H:%M:%S"),
+            "rfc2822": utc_value.strftime("%a, %d %b %Y %H:%M:%S +0000"),
+            "rfc3339": utc_value.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "weekday": utc_value.strftime("%A"),
+            "day_of_year": utc_value.timetuple().tm_yday,
+            "iso_week": f"{utc_value.isocalendar()[0]}-W{utc_value.isocalendar()[1]:02d}",
+            "age_seconds": round(age, 3),
+            "age_human": age_human,
+            "is_future": age < 0,
         }
-        fmt = str(to_format or "iso").lower()
-        if fmt not in {"iso", "epoch_seconds", "epoch_ms", "utc", "human"}:
-            return _error("to_format must be one of iso, epoch_seconds, epoch_ms, utc or human")
+        fmt = str(to_format or "iso").lower().strip()
+        if fmt not in result or fmt in {"input", "unit", "timezone_assumed_utc"}:
+            allowed = ["iso", "epoch_seconds", "epoch_ms", "epoch_us", "utc", "human",
+                       "date", "time", "rfc2822", "rfc3339"]
+            return _error(f"to_format must be one of {', '.join(allowed)}")
         result["result"] = result[fmt]
         return _ok(result)
     except Exception as exc:
         return _error(f"timestamp_convert failed: {exc}")
 
-
 def jwt_decode(token: str) -> str:
-    """Decode a JWT's header and payload (signature is NOT verified)."""
+    """Decode a JWT's header and payload and evaluate its time claims (signature is NOT verified)."""
     try:
         token_text = str(token or "").strip()
         if len(token_text) > MAX_TEXT_CHARS * 4:
@@ -6271,28 +7105,111 @@ def jwt_decode(token: str) -> str:
             raw = base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
             return json.loads(raw.decode("utf-8"))
 
+        def claim_time(value: Any) -> Tuple[Optional[float], str]:
+            """NumericDate claim -> (epoch seconds, note). Never raises on absurd values."""
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None, "not a number"
+            try:
+                number = float(value)
+            except (TypeError, ValueError, OverflowError):
+                return None, "not a number"
+            if not math.isfinite(number):
+                return None, "not finite"
+            if abs(number) > 253402300799:  # 9999-12-31T23:59:59Z
+                return None, "outside the supported date range"
+            return number, ""
+
         header = decode_part(parts[0])
         payload = decode_part(parts[1])
         if not isinstance(header, dict) or not isinstance(payload, dict):
             return _error("JWT header and payload must be JSON objects")
         info: Dict[str, Any] = {"header": header, "payload": payload,
+                                "algorithm": header.get("alg"),
+                                "type": header.get("typ"),
+                                "key_id": header.get("kid"),
+                                "claims": sorted(payload),
                                 "signature_present": len(parts) > 2 and bool(parts[2]),
                                 "signature_verified": False}
         now = time.time()
+        problems: List[str] = []
+        claim_values: Dict[str, float] = {}
         for claim in ("exp", "iat", "nbf"):
-            if isinstance(payload.get(claim), (int, float)):
-                info[f"{claim}_iso"] = _dt.datetime.fromtimestamp(payload[claim], _dt.timezone.utc).isoformat()
-        if isinstance(payload.get("exp"), (int, float)):
-            info["expired"] = now > payload["exp"]
-            info["expires_in_seconds"] = round(payload["exp"] - now, 1)
+            if claim not in payload:
+                continue
+            seconds, note = claim_time(payload[claim])
+            if seconds is None:
+                info[f"{claim}_iso"] = None
+                info[f"{claim}_note"] = note
+                problems.append(f"'{claim}' claim cannot be interpreted ({note})")
+                continue
+            claim_values[claim] = seconds
+            info[f"{claim}_iso"] = _dt.datetime.fromtimestamp(
+                seconds, _dt.timezone.utc).isoformat()
+        if "exp" in claim_values:
+            info["expired"] = now > claim_values["exp"]
+            info["expires_in_seconds"] = round(claim_values["exp"] - now, 1)
+            if info["expired"]:
+                problems.append("token is expired")
+        if "nbf" in claim_values:
+            info["not_yet_valid"] = now < claim_values["nbf"]
+            if info["not_yet_valid"]:
+                problems.append("token is not valid yet (nbf in the future)")
+        if "iat" in claim_values:
+            info["issued_at_age_seconds"] = round(now - claim_values["iat"], 1)
+            info["issued_in_future"] = claim_values["iat"] > now
+            if info["issued_in_future"]:
+                problems.append("token was issued in the future (iat)")
+        if str(header.get("alg", "")).lower() == "none":
+            info["alg_none"] = True
+            problems.append("header declares alg 'none': the token is unverified and forgeable")
+        if problems:
+            info["warnings"] = problems
         return _ok(info)
     except Exception as exc:
         return _error(f"jwt_decode failed: {exc}")
 
+_CSV_DELIMITER_CANDIDATES = (",", ";", "\t", "|")
+
+
+def _resolve_csv_delimiter(delimiter: Any, text: str) -> Tuple[str, bool]:
+    """Pick the CSV delimiter, auto-detecting when the requested one cannot split rows.
+
+    Returns ``(delimiter, autodetected)``. Explicit delimiters are honoured whenever
+    they actually appear in the header; otherwise the header is inspected for a
+    stronger candidate, which fixes semi-colon/tab exports being read as one column.
+    """
+    raw = "" if delimiter is None else str(delimiter)
+    lowered = raw.strip().lower()
+    if raw == "\t" or lowered in ("\\t", "tab"):
+        return "\t", False
+    requested = "auto" if lowered in ("", "auto", "detect", "sniff") else raw[:1]
+    sample = text[:65536]
+    header_line = next((line for line in sample.splitlines() if line.strip()), "")
+
+    def best_candidate() -> str:
+        with contextlib.suppress(Exception):
+            detected = csv.Sniffer().sniff(sample, delimiters="".join(_CSV_DELIMITER_CANDIDATES)).delimiter
+            if detected:
+                return detected
+        counts = {sep: header_line.count(sep) for sep in _CSV_DELIMITER_CANDIDATES}
+        winner = max(_CSV_DELIMITER_CANDIDATES, key=lambda sep: counts[sep])
+        return winner if counts[winner] else ","
+
+    if requested == "auto":
+        return best_candidate(), True
+    if requested != ",":
+        # Any delimiter other than the default was chosen deliberately: honour it.
+        return requested, False
+    if header_line.count(requested) == 0:
+        alternative = best_candidate()
+        if alternative != requested and header_line.count(alternative) > 0:
+            return alternative, True
+    return requested, False
+
 
 def csv_to_json(csv_text: str = "", filepath: str = "", delimiter: str = ",",
                 max_rows: int = 5000) -> str:
-    """Convert CSV text (or a sandbox CSV file) into JSON records."""
+    """Convert CSV text (or a sandbox CSV file) into JSON records (auto-detects the delimiter)."""
     try:
         text = str(csv_text or "")
         if filepath:
@@ -6301,7 +7218,8 @@ def csv_to_json(csv_text: str = "", filepath: str = "", delimiter: str = ",",
                                          1024, 32 * 1024 * 1024)
             if os.path.getsize(source_path) > request_limit:
                 return _error(f"CSV file exceeds the {request_limit} byte input limit")
-            with open(source_path, "r", encoding="utf-8", errors="replace") as f:
+            # utf-8-sig strips the BOM that Excel prepends to exported files.
+            with open(source_path, "r", encoding="utf-8-sig", errors="replace") as f:
                 text = f.read(request_limit + 1)
         request_limit = _bounded_int(MCP_MAX_REQUEST_BYTES, 2 * 1024 * 1024,
                                      1024, 32 * 1024 * 1024)
@@ -6309,23 +7227,37 @@ def csv_to_json(csv_text: str = "", filepath: str = "", delimiter: str = ",",
             return _error(f"CSV input exceeds the {request_limit} byte limit")
         if not text.strip():
             return _error("Provide csv_text= or filepath=")
+        had_bom = text.startswith("\ufeff")
+        if had_bom:
+            text = text.lstrip("\ufeff")
         limit = _bounded_int(max_rows, 5000, 1, 10000)
-        sep = (delimiter or ",")[:1]
-        if sep == "\\":
-            sep = "\t"
-        with contextlib.suppress(Exception):
-            sep = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|").delimiter if not delimiter else sep
+        sep, autodetected = _resolve_csv_delimiter(delimiter, text)
         if text.count(sep) > 10000:
             return _error("CSV contains too many fields to parse safely (maximum 10,000 delimiters)")
-        reader = csv.DictReader(io.StringIO(text), delimiter=sep)
+        reader = csv.DictReader(io.StringIO(text), delimiter=sep, restkey="_extra", restval="")
         fieldnames = reader.fieldnames or []
         if len(fieldnames) > 1000:
             return _error("CSV contains too many columns (maximum 1,000)")
+        duplicates = sorted(column for column, count in Counter(fieldnames).items()
+                            if column is not None and count > 1)
         sampled = [dict(row) for row in itertools.islice(reader, limit + 1)]
         truncated = len(sampled) > limit
         rows = sampled[:limit]
-        return _ok({"delimiter": sep, "columns": reader.fieldnames or [], "row_count": len(rows),
-                    "truncated": truncated, "rows": rows})
+        payload: Dict[str, Any] = {
+            "delimiter": sep,
+            "delimiter_autodetected": autodetected,
+            "columns": fieldnames,
+            "row_count": len(rows),
+            "truncated": truncated,
+            "had_bom": had_bom,
+            "rows": rows,
+        }
+        if duplicates:
+            # csv.DictReader silently keeps only the last value for repeated headers.
+            payload["duplicate_columns"] = duplicates
+            payload["duplicate_columns_warning"] = ("Repeated column names overwrite each other; "
+                                                    "rename them or use csv.DictReader raw rows")
+        return _ok(payload)
     except Exception as exc:
         return _error(f"csv_to_json failed: {exc}")
 
@@ -6371,7 +7303,8 @@ def json_to_csv(json_string: str, delimiter: str = ",", filepath: str = "") -> s
         if filepath:
             saved = _safe_path(filepath)
             _atomic_write(saved, csv_text)
-        return _ok({"columns": columns, "row_count": len(rows), "saved_to": saved,
+        return _ok({"columns": columns, "row_count": len(rows), "delimiter": (delimiter or ",")[:1],
+                    "saved_to": saved, "bytes": len(csv_text.encode("utf-8")),
                     "truncated": len(csv_text) > MAX_TEXT_CHARS,
                     "csv": csv_text[:MAX_TEXT_CHARS]})
     except Exception as exc:
@@ -6437,15 +7370,27 @@ def yaml_json_convert(text: str, direction: str = "yaml_to_json") -> str:
         return _error(f"yaml_json_convert failed: {exc}")
 
 
-def text_diff_compare(text1: str, text2: str, context_lines: int = 3, mode: str = "unified") -> str:
-    """Diff bounded strings (unified, context, or HTML-free ndiff) with a similarity score."""
+def text_diff_compare(text1: str, text2: str, context_lines: int = 3, mode: str = "unified",
+                      ignore_whitespace: bool = False, ignore_case: bool = False) -> str:
+    """Diff bounded strings (unified, context, or ndiff) with a similarity score and ignore options."""
     try:
         left, right = str(text1 or ""), str(text2 or "")
+        ignore_whitespace = _to_bool(ignore_whitespace, False)
+        ignore_case = _to_bool(ignore_case, False)
         diff_input_limit = min(MAX_TEXT_CHARS * 4, 256 * 1024)
         if len(left) + len(right) > diff_input_limit:
             return _error(f"Combined diff input exceeds {diff_input_limit} characters")
         lines1 = left.splitlines(keepends=True)
         lines2 = right.splitlines(keepends=True)
+        if ignore_whitespace:
+            def _squeeze(line: str) -> str:
+                stripped = re.sub(r"[ \t\r\f\v]+", " ", line.rstrip("\n"))
+                return stripped.strip() + ("\n" if line.endswith("\n") else "")
+            lines1 = [_squeeze(line) for line in lines1]
+            lines2 = [_squeeze(line) for line in lines2]
+        if ignore_case:
+            lines1 = [line.lower() for line in lines1]
+            lines2 = [line.lower() for line in lines2]
         context = _bounded_int(context_lines, 3, 0, 50)
         mode = str(mode or "unified").lower()
         if mode not in {"unified", "context", "ndiff"}:
@@ -6458,9 +7403,10 @@ def text_diff_compare(text1: str, text2: str, context_lines: int = 3, mode: str 
             diff = list(difflib.unified_diff(lines1, lines2, "text1", "text2", n=context))
         added = sum(1 for d in diff if d.startswith("+") and not d.startswith("+++"))
         removed = sum(1 for d in diff if d.startswith("-") and not d.startswith("---"))
-        ratio = difflib.SequenceMatcher(None, left, right).ratio()
+        ratio = difflib.SequenceMatcher(None, "".join(lines1), "".join(lines2)).ratio()
         diff_text = "".join(diff)
-        return _ok({"mode": mode, "identical": left == right, "similarity": round(ratio, 4),
+        return _ok({"mode": mode, "identical": not diff, "similarity": round(ratio, 4),
+                    "ignore_whitespace": ignore_whitespace, "ignore_case": ignore_case,
                     "lines_added": added, "lines_removed": removed,
                     "diff_lines_count": len(diff), "truncated": len(diff_text) > MAX_TEXT_CHARS,
                     "diff": diff_text[:MAX_TEXT_CHARS]})
@@ -6468,24 +7414,56 @@ def text_diff_compare(text1: str, text2: str, context_lines: int = 3, mode: str 
         return _error(f"text_diff_compare failed: {exc}")
 
 
+def _reading_level(score: Optional[float]) -> str:
+    """Map a Flesch reading-ease score onto the conventional grade band."""
+    if score is None:
+        return ""
+    if score >= 90:
+        return "very easy (5th grade)"
+    if score >= 80:
+        return "easy (6th grade)"
+    if score >= 70:
+        return "fairly easy (7th grade)"
+    if score >= 60:
+        return "standard (8th-9th grade)"
+    if score >= 50:
+        return "fairly difficult (10th-12th grade)"
+    if score >= 30:
+        return "difficult (college)"
+    return "very difficult (college graduate)"
+
+
 def text_stats(text: str, top_words: int = 15) -> str:
-    """Word/character counts, reading time, and keyword frequency for a text."""
+    """Word/character counts, reading time, readability and keyword frequency for a text."""
     try:
         content = str(text or "")
         if len(content) > 1024 * 1024:
             return _error("text exceeds the 1 MiB analysis limit")
         if not content.strip():
             return _error("text must be a non-empty string")
-        words = re.findall(r"[A-Za-z0-9'\-]+", content)
+        # Unicode-aware: counts "naïve", "日本語" and "don't"/"well-known" as single words.
+        words = re.findall(r"[^\W_]+(?:['\u2019\-][^\W_]+)*", content)
         sentences = [s for s in re.split(r"(?<=[.!?])\s+", content.strip()) if s]
         paragraphs = [p for p in re.split(r"\n\s*\n", content.strip()) if p.strip()]
-        syllables = sum(max(1, len(re.findall(r"[aeiouy]+", w.lower()))) for w in words[:20000])
         word_count = len(words)
+        # Readability is computed over at most 100k words so very large texts stay fast,
+        # but the syllable count and the denominator always use the *same* sample.
+        sample_words = words[:100_000]
+        sample_count = len(sample_words)
+        # Syllable heuristics only apply to Latin script, so the ratio uses the
+        # ASCII subset as its denominator instead of diluting it with CJK words.
+        ascii_words = [w for w in sample_words if w.isascii()]
+        basis = len(ascii_words)
+        syllables = sum(max(1, len(re.findall(r"[aeiouy]+", w.lower()))) for w in ascii_words)
         counts = Counter(w.lower() for w in words if w.lower() not in _SEARCH_STOPWORDS and len(w) > 2)
         flesch = None
-        if word_count and sentences:
-            flesch = round(206.835 - 1.015 * (word_count / len(sentences))
-                           - 84.6 * (syllables / max(1, word_count)), 2)
+        grade = None
+        if basis and sentences:
+            flesch = round(206.835 - 1.015 * (sample_count / len(sentences))
+                           - 84.6 * (syllables / basis), 2)
+            grade = round(0.39 * (sample_count / len(sentences))
+                          + 11.8 * (syllables / basis) - 15.59, 2)
+        longest = max(words, key=len) if words else ""
         return _ok({
             "characters": len(content),
             "characters_no_spaces": len(re.sub(r"\s", "", content)),
@@ -6496,8 +7474,15 @@ def text_stats(text: str, top_words: int = 15) -> str:
             "lines": len(content.splitlines()),
             "avg_word_length": round(sum(len(w) for w in words) / word_count, 2) if word_count else 0,
             "avg_sentence_words": round(word_count / len(sentences), 2) if sentences else 0,
+            "longest_word": longest[:100],
             "reading_time_minutes": round(word_count / 220, 2),
+            "reading_time_seconds": int(round(word_count / 220 * 60)),
             "flesch_reading_ease": flesch,
+            "flesch_kincaid_grade": grade,
+            "reading_level": _reading_level(flesch),
+            "readability_sampled_words": sample_count,
+            "readability_basis_words": basis,
+            "readability_estimated": sample_count < word_count,
             "top_words": [{"word": w, "count": c}
                           for w, c in counts.most_common(_bounded_int(top_words, 15, 1, 100))],
         })
@@ -6642,6 +7627,53 @@ def git_log(directory: str = ".", max_entries: int = 20, path_filter: str = "") 
                     "truncated": getattr(res, "stdout_truncated", False), "commits": commits})
     except Exception as exc:
         return _error(f"git_log failed: {exc}")
+
+
+def git_show(directory: str = ".", ref: str = "HEAD", max_chars: int = 20000,
+             stat_only: bool = False) -> str:
+    """Show one commit's metadata, changed-file stat and bounded patch for a sandbox repo."""
+    try:
+        target = _safe_path(directory, must_exist=True)
+        if not shutil.which("git"):
+            return _error("git is not installed")
+        reference = str(ref or "HEAD").strip()
+        if not reference or len(reference) > 200:
+            return _error("ref must be a non-empty revision (max 200 characters)")
+        if reference.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_./~^@{}:\-]+", reference):
+            return _error("ref contains unsupported characters", ref=reference)
+        limit = _bounded_int(max_chars, 20000, 500, MAX_TEXT_CHARS)
+        stat_only = _to_bool(stat_only, False)
+        fmt = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%cn%x1f%s%x1f%b"
+        meta = _git(["show", "--no-color", "--no-ext-diff", "--no-textconv",
+                     "-s", f"--format={fmt}", reference], target, timeout=20)
+        if meta.returncode != 0:
+            return _error(meta.stderr.strip() or "git show failed", ref=reference)
+        fields = meta.stdout.split("\x1f")
+        payload: Dict[str, Any] = {"directory": target, "ref": reference}
+        for key, value in zip(("hash", "short", "author", "email", "date", "committer",
+                               "subject", "body"), fields):
+            payload[key] = value.strip()[:4000] if key == "body" else value.strip()
+        stat = _git(["show", "--no-color", "--stat", "--format=", reference], target, timeout=20)
+        stat_text = stat.stdout.strip()
+        payload["stat"] = stat_text[:5000]
+        summary = re.search(r"(\d+) files? changed(?:, (\d+) insertions?\(\+\))?"
+                            r"(?:, (\d+) deletions?\(-\))?", stat_text)
+        if summary:
+            payload["files_changed"] = int(summary.group(1))
+            payload["insertions"] = int(summary.group(2) or 0)
+            payload["deletions"] = int(summary.group(3) or 0)
+        if not stat_only:
+            diff = _git(["show", "--no-color", "--no-ext-diff", "--no-textconv",
+                         "--patch", "--format=", reference], target, timeout=30)
+            if diff.returncode != 0 and diff.stderr.strip():
+                return _error(diff.stderr.strip(), ref=reference)
+            patch = diff.stdout
+            payload["diff"] = patch[:limit]
+            payload["truncated"] = (getattr(diff, "stdout_truncated", False)
+                                    or len(patch) > limit)
+        return _ok(payload)
+    except Exception as exc:
+        return _error(f"git_show failed: {exc}")
 
 
 # ---------------------------------------------------------------------------
@@ -6851,6 +7883,25 @@ def list_tools(filter: str = "", category: str = "") -> str:
         return _error(f"list_tools failed: {exc}")
 
 
+def _example_args(schema: Dict[str, str]) -> Dict[str, Any]:
+    """Build a callable example argument object with correctly typed defaults."""
+    args: Dict[str, Any] = {}
+    for key, spec in (schema or {}).items():
+        spec_str = str(spec)
+        has_default = "=" in spec_str
+        param_type = (spec_str.split("=", 1)[0] if has_default else spec_str).strip() or "str"
+        if has_default:
+            parsed = _parse_default(param_type, spec_str.split("=", 1)[1])
+            if parsed is not None:
+                args[key] = parsed
+                continue
+        if param_type == "int" and key in ("start_line", "end_line"):
+            args[key] = 1
+        else:
+            args[key] = {"int": 0, "number": 0, "bool": False}.get(param_type, "<string>")
+    return args
+
+
 def tool_help(name: str) -> str:
     """Full documentation and JSON schema for a single tool."""
     try:
@@ -6861,10 +7912,9 @@ def tool_help(name: str) -> str:
         schema = TOOL_SCHEMAS.get(name, {})
         return _ok({"name": name, "category": TOOL_CATEGORIES.get(name, "misc"),
                     "description": textwrap.dedent(tool.__doc__ or "").strip(),
-                    "parameters": schema, "input_schema": _build_mcp_input_schema(schema),
-                    "example": {"tool": name,
-                                "args": {k: v.split("=", 1)[1] if "=" in str(v) else f"<{v}>"
-                                         for k, v in schema.items()}}})
+                    "parameters": schema, "input_schema": _build_mcp_input_schema(schema, name),
+                    "requires_dangerous_mode": name in DANGEROUS_TOOLS,
+                    "example": {"tool": name, "args": _example_args(schema)}})
     except Exception as exc:
         return _error(f"tool_help failed: {exc}")
 
@@ -6979,8 +8029,10 @@ TOOL_MAP: Dict[str, Callable] = {
     "discover_feed_links": discover_feed_links,
     # --- filesystem ---
     "read_file": read_file,
+    "read_lines": read_lines,
     "write_file": write_file,
     "edit_file_replace": edit_file_replace,
+    "replace_lines": replace_lines,
     "append_to_file": append_to_file,
     "list_directory": list_directory,
     "file_stat": file_stat,
@@ -7007,6 +8059,7 @@ TOOL_MAP: Dict[str, Callable] = {
     "json_parse_validate": json_parse_validate,
     "json_query": json_query,
     "regex_search": regex_search,
+    "regex_replace": regex_replace,
     "base64_encode_decode": base64_encode_decode,
     "url_encode_decode": url_encode_decode,
     "hash_text": hash_text,
@@ -7026,6 +8079,7 @@ TOOL_MAP: Dict[str, Callable] = {
     "git_status": git_status,
     "git_diff": git_diff,
     "git_log": git_log,
+    "git_show": git_show,
     # --- memory ---
     "memory_store": memory_store,
     "memory_recall": memory_recall,
@@ -7070,10 +8124,12 @@ TOOL_SCHEMAS: Dict[str, Dict[str, str]] = {
     "fetch_webpage_text": {"url": "str", "max_chars": "int=8000", "summarize": "bool=false"},
     # --- networking ---
     "http_request": {"url": "str", "method": "str=GET", "headers": "str={}", "data": "str=",
-                     "timeout_seconds": "int=0", "max_response_chars": "int=5000"},
-    "fetch_json_api": {"url": "str", "headers": "str={}", "method": "str=GET", "data": "str="},
+                     "timeout_seconds": "int=0", "max_response_chars": "int=5000",
+                     "allow_redirects": "bool=true"},
+    "fetch_json_api": {"url": "str", "headers": "str={}", "method": "str=GET", "data": "str=",
+                       "timeout_seconds": "int=0"},
     "web_download_file": {"url": "str", "destination_filepath": "str", "max_bytes": "int=0",
-                          "overwrite": "bool=true"},
+                          "overwrite": "bool=true", "timeout_seconds": "int=0"},
     "web_scrape_links": {"url": "str", "filter_domain": "bool=false", "max_links": "int=300"},
     "extract_metadata": {"url": "str"},
     "dns_lookup": {"domain": "str", "record_types": "str=A"},
@@ -7092,18 +8148,24 @@ TOOL_SCHEMAS: Dict[str, Dict[str, str]] = {
     "parse_robots_txt": {"text": "str=", "user_agent": "str=*", "url": "str="},
     "discover_feed_links": {"html": "str=", "base_url": "str=", "url": "str="},
     # --- filesystem ---
-    "read_file": {"filepath": "str", "start_line": "int=1", "line_count": "int=500"},
-    "write_file": {"filepath": "str", "content": "str", "create_backup": "bool=false"},
+    "read_file": {"filepath": "str", "start_line": "int=1", "line_count": "int=500",
+                  "preserve_line_endings": "bool=false"},
+    "read_lines": {"filepath": "str", "start_line": "int", "end_line": "int"},
+    "write_file": {"filepath": "str", "content": "str", "create_backup": "bool=false",
+                   "overwrite": "bool=true"},
     "edit_file_replace": {"filepath": "str", "target_snippet": "str", "replacement_snippet": "str",
-                          "replace_all": "bool=false"},
-    "append_to_file": {"filepath": "str", "content": "str"},
+                          "replace_all": "bool=false", "whitespace_flexible": "bool=true",
+                          "create_backup": "bool=false", "dry_run": "bool=false"},
+    "replace_lines": {"filepath": "str", "start_line": "int", "end_line": "int", "content": "str",
+                      "create_backup": "bool=false", "expected_content": "str=", "dry_run": "bool=false"},
+    "append_to_file": {"filepath": "str", "content": "str", "ensure_newline": "bool=true"},
     "list_directory": {"path": "str=.", "show_hidden": "bool=true", "sort_by": "str=name"},
     "file_stat": {"filepath": "str"},
     "delete_file": {"filepath": "str", "recursive": "bool=false"},
     "make_directory": {"path": "str"},
     "copy_file": {"source": "str", "destination": "str"},
     "move_file": {"source": "str", "destination": "str"},
-    "file_checksum": {"filepath": "str", "algorithm": "str=sha256"},
+    "file_checksum": {"filepath": "str", "algorithm": "str=sha256", "expected": "str="},
     "search_files": {"directory": "str=.", "pattern": "str=*", "max_depth": "int=5",
                      "max_results": "int=200", "include_dirs": "bool=false"},
     "search_file_content": {"directory": "str=.", "query": "str", "file_extension": "str=",
@@ -7129,20 +8191,27 @@ TOOL_SCHEMAS: Dict[str, Dict[str, str]] = {
     "json_parse_validate": {"json_string": "str", "pretty": "bool=false"},
     "json_query": {"json_string": "str", "path": "str=", "default": "str="},
     "regex_search": {"pattern": "str", "text": "str", "flags": "str=", "max_matches": "int=200"},
+    "regex_replace": {"pattern": "str", "replacement": "str", "text": "str", "flags": "str=",
+                      "max_replacements": "int=0"},
     "base64_encode_decode": {"text": "str", "mode": "str=encode", "url_safe": "bool=false"},
     "url_encode_decode": {"text": "str", "mode": "str=encode", "component": "bool=true"},
-    "hash_text": {"text": "str", "algorithm": "str=sha256", "hmac_key": "str="},
-    "uuid_generate": {"version": "int=4", "count": "int=1", "namespace_name": "str="},
-    "random_string": {"length": "int=32", "charset": "str=alphanumeric", "count": "int=1"},
-    "current_datetime": {"timezone_offset_hours": "number=0", "format": "str="},
-    "timestamp_convert": {"value": "str", "to_format": "str=iso"},
+    "hash_text": {"text": "str", "algorithm": "str=sha256", "hmac_key": "str=",
+                  "length": "int=0"},
+    "uuid_generate": {"version": "int=4", "count": "int=1", "namespace_name": "str=",
+                      "namespace": "str=dns"},
+    "random_string": {"length": "int=32", "charset": "str=alphanumeric", "count": "int=1",
+                      "exclude_ambiguous": "bool=false"},
+    "current_datetime": {"timezone_offset_hours": "number=0", "format": "str=",
+                         "timezone": "str="},
+    "timestamp_convert": {"value": "str", "to_format": "str=iso", "unit": "str=auto"},
     "jwt_decode": {"token": "str"},
     "csv_to_json": {"csv_text": "str=", "filepath": "str=", "delimiter": "str=,",
                     "max_rows": "int=5000"},
     "json_to_csv": {"json_string": "str", "delimiter": "str=,", "filepath": "str="},
     "yaml_json_convert": {"text": "str", "direction": "str=yaml_to_json"},
     "text_diff_compare": {"text1": "str", "text2": "str", "context_lines": "int=3",
-                          "mode": "str=unified"},
+                          "mode": "str=unified", "ignore_whitespace": "bool=false",
+                          "ignore_case": "bool=false"},
     "text_stats": {"text": "str", "top_words": "int=15"},
     "text_summarize": {"text": "str", "max_sentences": "int=5", "query": "str="},
     "parse_url": {"url": "str"},
@@ -7150,12 +8219,15 @@ TOOL_SCHEMAS: Dict[str, Dict[str, str]] = {
     "git_status": {"directory": "str=."},
     "git_diff": {"directory": "str=.", "staged": "bool=false", "max_chars": "int=20000"},
     "git_log": {"directory": "str=.", "max_entries": "int=20", "path_filter": "str="},
+    "git_show": {"directory": "str=.", "ref": "str=HEAD", "max_chars": "int=20000",
+                 "stat_only": "bool=false"},
     # --- memory ---
     "memory_store": {"key": "str", "value": "str", "tags": "str="},
     "memory_recall": {"key": "str=", "tag": "str="},
     "memory_list": {},
     "memory_delete": {"key": "str=", "tag": "str=", "confirm_all": "bool=false"},
-    "memory_search": {"query": "str", "search_values": "bool=true", "max_results": "int=25"},
+    "memory_search": {"query": "str", "search_values": "bool=true", "max_results": "int=25",
+                      "tag": "str="},
     # --- server & system ---
     "ping": {},
     "health_check": {},
@@ -7181,17 +8253,19 @@ for _group, _names in {
             "sitemap_parse", "rss_feed_parse", "whois_lookup", "port_check",
             "parse_html_document", "extract_structured_data", "parse_html_tables",
             "extract_media_links", "parse_robots_txt", "discover_feed_links"],
-    "files": ["read_file", "write_file", "edit_file_replace", "append_to_file", "list_directory",
+    "files": ["read_file", "read_lines", "write_file", "edit_file_replace", "replace_lines",
+              "append_to_file", "list_directory",
               "file_stat", "delete_file", "make_directory", "copy_file", "move_file",
               "file_checksum", "search_files", "search_file_content", "file_tree", "disk_usage",
               "compress_decompress_archive", "archive_list", "apply_patch"],
     "execution": ["lint_code", "execute_python_code", "execute_javascript_code",
                   "execute_bash_command", "safe_execute_python", "process_list"],
-    "data": ["json_parse_validate", "json_query", "regex_search", "base64_encode_decode",
+    "data": ["json_parse_validate", "json_query", "regex_search", "regex_replace",
+             "base64_encode_decode",
              "url_encode_decode", "hash_text", "uuid_generate", "random_string",
              "current_datetime", "timestamp_convert", "jwt_decode", "csv_to_json", "json_to_csv",
              "yaml_json_convert", "text_diff_compare", "text_stats", "text_summarize", "parse_url"],
-    "git": ["git_status", "git_diff", "git_log"],
+    "git": ["git_status", "git_diff", "git_log", "git_show"],
     "memory": ["memory_store", "memory_recall", "memory_list", "memory_delete", "memory_search"],
     "system": ["ping", "health_check", "system_info", "server_stats", "self_diagnostics",
                "cache_stats", "cache_clear", "list_tools", "tool_help",
@@ -7219,7 +8293,96 @@ def _parse_default(param_type: str, raw: str) -> Any:
     return raw
 
 
-def _build_mcp_input_schema(tschema: dict) -> dict:
+# Human-readable descriptions surfaced to MCP clients. Keyed by parameter name,
+# with per-tool overrides for names that mean different things in different tools.
+PARAMETER_HINTS: Dict[str, str] = {
+    "query": "Search text, question or filter expression",
+    "max_results": "Maximum number of results to return",
+    "page": "1-based result page",
+    "timeout_seconds": "Operation timeout in seconds (0 uses the server default)",
+    "max_chars": "Maximum characters of extracted text to return",
+    "content": "Text content to write or append",
+    "filepath": "Path resolved inside the sandbox root",
+    "directory": "Directory resolved inside the sandbox root",
+    "path": "Filesystem path, JSON path, or URL path depending on the tool",
+    "pattern": "Glob or regular-expression pattern",
+    "max_depth": "Maximum recursion depth",
+    "top_n": "Number of largest entries to report",
+    "encoding": "Text encoding",
+    "url": "Absolute http(s) URL",
+    "method": "HTTP method",
+    "headers": "JSON object (or 'Key: Value' lines) of request headers",
+    "data": "Request body sent verbatim",
+    "delimiter": "CSV field separator (default ',', 'auto' to sniff)",
+    "format": "Output format selector",
+    "language": "Language identifier or IANA language code",
+    "algorithm": "Hash algorithm name (sha256, sha512, blake2b, ...)",
+    "replace_all": "Replace every occurrence instead of requiring a unique match",
+    "overwrite": "Allow replacing an existing destination",
+    "recursive": "Recurse into sub-directories",
+    "safe_search": "Enable engine-level safe search",
+    "case_insensitive": "Match without regard to case",
+    "is_regex": "Interpret the query as a regular expression",
+    "count": "How many values to generate",
+    "value": "Value to store, convert or set",
+    "key": "Memory key",
+    "tags": "Comma-separated tags",
+    "confirm_all": "Required acknowledgement before deleting the whole store",
+    "pretty": "Indent the JSON output",
+}
+_TOOL_PARAMETER_HINTS: Dict[str, Dict[str, str]] = {
+    "read_file": {"filepath": "File to read", "start_line": "First line to read (1-based)",
+                  "line_count": "Maximum lines to return (1-20,000)",
+                  "preserve_line_endings": "Return CRLF/CR line endings exactly as stored"},
+    "read_lines": {"start_line": "First line to read (1-based, inclusive)",
+                   "end_line": "Last line to read (inclusive; at most 20,000 lines per call)"},
+    "write_file": {"filepath": "Destination file (created if missing)",
+                   "content": "Full file contents", "create_backup": "Copy the old file to <path>.bak",
+                   "overwrite": "Allow replacing an existing file (false creates only if absent)"},
+    "append_to_file": {"ensure_newline": "Insert a newline if the file does not end with one"},
+    "edit_file_replace": {"target_snippet": "Exact text to find",
+                          "replacement_snippet": "Replacement text",
+                          "whitespace_flexible": "Fall back to whitespace-insensitive matching when unique",
+                          "create_backup": "Copy the old file to <path>.bak before writing",
+                          "dry_run": "Preview without writing or creating a backup"},
+    "replace_lines": {"start_line": "First line to replace (1-based, inclusive)",
+                      "end_line": "Last line to replace (inclusive)",
+                      "content": "Replacement lines; empty text deletes the selected lines",
+                      "expected_content": "Optional pre-write content check from read_lines (not a lock)",
+                      "create_backup": "Copy the old file to <path>.bak before writing",
+                      "dry_run": "Preview without writing or creating a backup"},
+    "regex_search": {"flags": "Flags: i, m, s, x, a, u", "text": "Text to search"},
+    "regex_replace": {"flags": "Flags: i, m, s, x, a, u", "text": "Text to transform",
+                      "max_replacements": "Maximum substitutions (0 = all)"},
+    "http_request": {"allow_redirects": "Follow redirects (each hop is SSRF-checked)"},
+    "web_search": {"engines": "auto, all, or a comma-separated engine list",
+                   "domain": "Restrict results with site:<domain>",
+                   "time_range": "day, week, month or year",
+                   "fetch_content": "Also fetch and extract each result page"},
+    "port_check": {"ports": "Comma-separated ports or ranges, e.g. 80,443,8000-8010"},
+    "dns_lookup": {"record_types": "Comma-separated types: A, AAAA, CNAME, MX, TXT, NS, SOA, CAA, SRV, PTR"},
+    "csv_to_json": {"csv_text": "CSV document as text", "max_rows": "Maximum rows to convert"},
+    "json_to_csv": {"json_string": "JSON array of objects to convert"},
+    "json_query": {"json_string": "JSON document", "path": "e.g. items[0].name or $['a.b']"},
+    "timestamp_convert": {"value": "Epoch number or date string", "unit": "auto, s, ms, us or ns",
+                          "to_format": "iso, epoch_seconds, epoch_ms, epoch_us, utc, human, date, time, rfc2822 or rfc3339"},
+    "current_datetime": {"timezone": "IANA zone name, e.g. Europe/Berlin (overrides the numeric offset)",
+                         "timezone_offset_hours": "Fixed UTC offset in hours (-14..14)"},
+    "hash_text": {"length": "Digest length in bytes for SHAKE algorithms"},
+    "uuid_generate": {"namespace": "dns, url, oid, x500 or a literal namespace UUID"},
+    "random_string": {"exclude_ambiguous": "Skip visually ambiguous characters (0/O/1/l/I/...)"},
+    "git_show": {"ref": "Commit SHA, branch, tag or HEAD~1", "max_chars": "Maximum diff characters"},
+    "disk_usage": {"top_n": "Number of largest files to report"},
+    "search_file_content": {"context_chars": "Characters of each matching line to return"},
+}
+
+
+def _parameter_hint(tool_name: str, param: str) -> str:
+    overrides = _TOOL_PARAMETER_HINTS.get(tool_name, {})
+    return overrides.get(param) or PARAMETER_HINTS.get(param, "")
+
+
+def _build_mcp_input_schema(tschema: dict, tool_name: str = "") -> dict:
     """Convert the compact "int=5" spec strings into a JSON Schema object."""
     properties: Dict[str, Any] = {}
     required: List[str] = []
@@ -7229,6 +8392,11 @@ def _build_mcp_input_schema(tschema: dict) -> dict:
         param_type = (spec_str.split("=", 1)[0] if has_default else spec_str).strip() or "str"
         json_type = {"int": "integer", "number": "number", "bool": "boolean"}.get(param_type, "string")
         prop: Dict[str, Any] = {"type": json_type}
+        if tool_name in {"read_lines", "replace_lines"} and key in {"start_line", "end_line"}:
+            prop["minimum"] = 1
+        hint = _parameter_hint(tool_name, key)
+        if hint:
+            prop["description"] = hint
         if has_default:
             default_raw = spec_str.split("=", 1)[1]
             parsed = _parse_default(param_type, default_raw)
@@ -7262,6 +8430,8 @@ def _coerce_args(tool_name: str, args: Dict[str, Any]) -> Tuple[Dict[str, Any], 
         try:
             if param_type == "int":
                 if isinstance(value, bool):
+                    if tool_name in {"read_lines", "replace_lines"} and key in {"start_line", "end_line"}:
+                        raise ValueError
                     cleaned[key] = int(value)
                 else:
                     number = float(value)
@@ -7454,7 +8624,7 @@ class Handler(BaseHTTPRequestHandler):
     def _tool_descriptor(name: str) -> Dict[str, Any]:
         doc = (TOOL_MAP[name].__doc__ or f"Tool {name}").strip().split("\n")[0]
         return {"name": name, "description": doc,
-                "inputSchema": _build_mcp_input_schema(TOOL_SCHEMAS.get(name, {}))}
+                "inputSchema": _build_mcp_input_schema(TOOL_SCHEMAS.get(name, {}), name)}
 
     # -- verbs --------------------------------------------------------------
     def do_OPTIONS(self):
@@ -7465,6 +8635,54 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/") or "/"
+
+        # --- SSE stream endpoint -------------------------------------------
+        if path == "/sse":
+            if not self._check_auth():
+                self._deny()
+                return
+            client_id = str(uuid.uuid4())
+            q: queue.Queue = queue.Queue(maxsize=100)
+            with _sse_clients_lock:
+                _sse_clients[client_id] = q
+
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache, no-transform")
+            self.send_header("Connection", "keep-alive")
+            self.send_header("X-Accel-Buffering", "no")
+            self._set_cors()
+            self.end_headers()
+
+            # MCP SSE handshake: tell the client where to POST messages
+            try:
+                self.wfile.write(
+                    f"event: endpoint\ndata: /messages?client_id={client_id}\n\n".encode()
+                )
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                with _sse_clients_lock:
+                    _sse_clients.pop(client_id, None)
+                return
+
+            # Keep-alive loop; blocks this handler thread until client disconnects
+            try:
+                while True:
+                    try:
+                        message = q.get(timeout=25.0)
+                        self.wfile.write(message.encode("utf-8"))
+                        self.wfile.flush()
+                    except queue.Empty:
+                        # heartbeat comment so proxies don't drop the idle connection
+                        self.wfile.write(b": heartbeat\n\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                with _sse_clients_lock:
+                    _sse_clients.pop(client_id, None)
+            return
+
         if path in ("/health", "/healthz", "/ping"):
             self._json(200, json.loads(health_check()))
             return
@@ -7508,6 +8726,62 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(raw.decode("utf-8"))
         except Exception as exc:
             self._json(400, {"error": f"invalid JSON: {exc}"})
+            return
+
+        # --- SSE message ingestion ----------------------------------------
+        path = self.path.split("?")[0].rstrip("/") or "/"
+        if path == "/messages":
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            client_id = (query.get("client_id") or [None])[0]
+
+            func_name = None
+            args = {}
+            if isinstance(payload, dict):
+                tool_info = payload.get("tool") or payload.get("function") or payload.get("call")
+                if isinstance(tool_info, dict):
+                    func_name = tool_info.get("func") or tool_info.get("name")
+                    args = tool_info.get("args") or tool_info.get("arguments") or {}
+                elif isinstance(tool_info, str):
+                    func_name = tool_info
+                    args = payload.get("args") or payload.get("arguments") or {}
+                if not func_name:
+                    func_name = payload.get("func") or payload.get("name") or payload.get("action")
+                    args = args or payload.get("args") or payload.get("arguments") or {}
+                if isinstance(args, str):
+                    with contextlib.suppress(Exception):
+                        args = json.loads(args)
+                if isinstance(args, dict):
+                    args = {k: v for k, v in args.items()
+                            if k not in {"jsonrpc", "id", "method", "params", "func",
+                                         "tool", "name", "action", "args", "arguments"}
+                            or k in TOOL_SCHEMAS.get(str(func_name), {})}
+
+            if not func_name or func_name not in TOOL_MAP:
+                if client_id:
+                    _sse_send(client_id,
+                        f"event: error\ndata: {json.dumps({'error': f'unknown tool {func_name}'})}\n\n")
+                self._json(400 if not client_id else 202,
+                           {"error": f"unknown tool '{func_name}'"})
+                return
+
+            log.info("SSE tool call: %s", func_name)
+            result_text = call_tool(func_name, args)
+            try:
+                result_obj = json.loads(result_text)
+            except Exception:
+                result_obj = {"result": result_text}
+
+            sse_payload = f"event: message\ndata: {json.dumps(result_obj, ensure_ascii=False)}\n\n"
+            if client_id:
+                if _sse_send(client_id, sse_payload):
+                    self._json(202, {"accepted": True, "client_id": client_id})
+                else:
+                    self._json(404, {"error": "SSE client not found or disconnected"})
+            else:
+                # No client_id: fall back to plain JSON response
+                is_error = (isinstance(result_obj, dict)
+                            and (bool(result_obj.get("error")) or result_obj.get("ok") is False))
+                self._json(200 if not is_error else 400, result_obj)
             return
 
         is_rpc = isinstance(payload, dict) and payload.get("jsonrpc") == "2.0"

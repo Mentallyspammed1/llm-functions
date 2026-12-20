@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # sys_notify.sh - Send system status notifications via Telegram
 # Requires: curl, termux-api (for battery, wifi, etc.)
 

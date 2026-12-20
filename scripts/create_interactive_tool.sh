@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # ==============================================================================
 # create_interactive_tool.sh — Interactive Tool Boilerplate Generator
 # 

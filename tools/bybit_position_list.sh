@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # ------------------------------------------------------------
 # Bybit Position List Retrieval Tool (V5 API)
 # ------------------------------------------------------------

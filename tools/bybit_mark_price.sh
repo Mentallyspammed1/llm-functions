@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # Bybit Mark Price Lookup Tool
 # Usage: ./bybit_mark_price.sh [--symbol BTCUSDT] [--category PERPETUAL|OPTION]
 

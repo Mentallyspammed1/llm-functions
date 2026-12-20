@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # @describe A video/audio downloader tool utilizing the lux CLI.
 # @option --url! <TEXT> The video/playlist URL to download.
 # @option --output-path <PATH> Destination directory.

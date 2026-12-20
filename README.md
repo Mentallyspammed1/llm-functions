@@ -1,8 +1,8 @@
 # LLM Functions
 
-This project empowers you to effortlessly build powerful LLM tools and agents using familiar languages like Bash, JavaScript, and Python. 
+Build reusable LLM tools and agents using Bash, JavaScript, and Python. LLM Functions generates tool declarations from source comments and includes launchers, MCP integrations, examples, and tests.
 
-Forget complex integrations, **harness the power of [function calling](https://platform.openai.com/docs/guides/function-calling)** to connect your LLMs directly to custom code and unlock a world of possibilities. Execute system commands, process data, interact with APIs –  the only limit is your imagination.
+Tools can execute local code or call external services, so add only trusted tools to an agent. Keep API credentials in ignored local environment files; never expose them in tool output.
 
 **Tools Showcase**
 ![llm-function-tool](https://github.com/user-attachments/assets/40c77413-30ba-4f0f-a2c7-19b042a1b507)
@@ -24,7 +24,7 @@ Make sure you have the following tools installed:
 ### 1. Clone the repository
 
 ```sh
-git clone https://github.com/sigoden/llm-functions
+git clone https://github.com/Mentallyspammed1/llm-functions
 cd llm-functions
 ```
 
@@ -47,10 +47,10 @@ The `web_search` tool itself doesn't exist directly, Instead, you can choose fro
 To use one as the `web_search` tool, follow these steps:
 
 1. **Choose a Tool:** Available tools include:
-    * `web_search_cohere.sh`
+    * `web_search_aichat.sh`
     * `web_search_perplexity.sh`
     * `web_search_tavily.sh`
-    * `web_search_vertexai.sh`
+    * `web_search_you.sh`
 
 2. **Link Your Choice:** Use the `argc` command to link your chosen tool as `web_search`. For example, to use `web_search_perplexity.sh`:
 
@@ -114,54 +114,52 @@ aichat --agent todo list all my todos
 
 Building tools for our platform is remarkably straightforward. You can leverage your existing programming knowledge, as tools are essentially just functions written in your preferred language.
 
-LLM Functions automatically generates the JSON declarations for the tools based on **comments**. Refer to `./tools/demo_tool.{sh,js,py}` for examples of how to use comments for autogeneration of declarations.
+LLM Functions generates JSON declarations from source annotations. See [`tools/demo_sh.sh`](./tools/demo_sh.sh), [`tools/demo_js.js`](./tools/demo_js.js), and [`tools/demo_py.py`](./tools/demo_py.py) for language-specific examples. The [tool authoring guide](./docs/tool.md) covers input validation, side effects, and testing.
 
 ### Bash
 
-Create a new bashscript in the [./tools/](./tools/) directory (.e.g. `execute_command.sh`).
+Create a new script in [`tools/`](./tools/). This example formats input as data; it does not execute it as a command.
 
 ```sh
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-# @describe Execute the shell command.
-# @option --command! The command to execute.
+# @describe Print a greeting.
+# @option --name <NAME> Name to greet.
 
 main() {
-    eval "$argc_command" >> "$LLM_OUTPUT"
+    printf 'Hello, %s!\\n' "${argc_name:-friend}"
 }
 
-eval "$(argc --argc-eval "$0" "$@")"
+eval "$(argc --argc-eval "$0" "$@")" # argc-generated argument dispatch
 ```
 
-### Javascript
+### JavaScript
 
-Create a new javascript in the [./tools/](./tools/) directory (.e.g. `execute_js_code.js`).
+Export a `run` function that accepts the documented arguments. Treat those arguments as data, not source code.
 
 ```js
 /**
- * Execute the javascript code in node.js.
+ * Format a greeting.
  * @typedef {Object} Args
- * @property {string} code - Javascript code to execute, such as `console.log("hello world")`
+ * @property {string} name - Name to greet
  * @param {Args} args
  */
-exports.run = function ({ code }) {
-  eval(code);
-}
-
+exports.run = function ({ name }) {
+  return { greeting: `Hello, ${name}!` };
+};
 ```
 
 ### Python
 
-Create a new python script in the [./tools/](./tools/) directory (e.g. `execute_py_code.py`).
+Define a typed `run` function, validate inputs, and return structured output.
 
 ```py
-def run(code: str):
-    """Execute the python code.
-    Args:
-        code: Python code to execute, such as `print("hello world")`
-    """
-    exec(code)
+def run(name: str) -> dict[str, str]:
+    """Format a greeting without executing user-provided source code."""
+    if not name or len(name) > 100:
+        raise ValueError("name must contain 1 to 100 characters")
+    return {"greeting": f"Hello, {name}!"}
 ```
 
 ## Writing Your Own Agents
@@ -196,19 +194,20 @@ documents:
   - https://example.com/remote-file.txt
 ```
 
-Refer to [./agents/demo](https://github.com/sigoden/llm-functions/tree/main/agents/demo) for examples of how to implement a agent.
+Refer to [./agents/demo](https://github.com/Mentallyspammed1/llm-functions/tree/main/agents/demo) for examples of how to implement a agent.
 
 ## MCP (Model Context Protocol)
 
-- [mcp/server](https://github.com/sigoden/llm-functions/tree/main/mcp/server): Let LLM-Functions tools/agents be used through the Model Context Protocol. 
-- [mcp/bridge](https://github.com/sigoden/llm-functions/tree/main/mcp/bridge): Let external MCP tools be used by LLM-Functions.
+- [`mcp/server`](./mcp/server): expose LLM Functions tools and agents through MCP.
+- [`mcp/bridge`](./mcp/bridge): make external MCP tools available to LLM Functions.
+- [`des-mcp-server-full`](./des-mcp-server-full): standalone HTTP/SSE MCP server. It requires bearer authentication by default, confines file tools to a sandbox, and disables shell/process-control tools unless explicitly enabled. See its [setup and provider guide](./des-mcp-server-full/README.md).
 
 ## Documents
 
-- [Tool Guide](https://github.com/sigoden/llm-functions/blob/main/docs/tool.md)
-- [Agent Guide](https://github.com/sigoden/llm-functions/blob/main/docs/agent.md)
-- [Argc Commands](https://github.com/sigoden/llm-functions/blob/main/docs/argcfile.md)
+- [Tool Guide](https://github.com/Mentallyspammed1/llm-functions/blob/main/docs/tool.md)
+- [Agent Guide](https://github.com/Mentallyspammed1/llm-functions/blob/main/docs/agent.md)
+- [Argc Commands](https://github.com/Mentallyspammed1/llm-functions/blob/main/docs/argcfile.md)
 
 ## License
 
-The project is under the MIT License, Refer to the [LICENSE](https://github.com/sigoden/llm-functions/blob/main/LICENSE) file for detailed information.
+The project is under the MIT License, Refer to the [LICENSE](https://github.com/Mentallyspammed1/llm-functions/blob/main/LICENSE) file for detailed information.

@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # find_port.sh - Find process listening on a specific port
 # Requires: netstat, ss, lsof, or termux-netstat (from termux-tools)
 

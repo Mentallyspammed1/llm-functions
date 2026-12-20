@@ -3,8 +3,8 @@
 // Usage: ./run-tool.js <tool-name> <tool-data>
 
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { readFile, writeFile } = require("fs/promises");
-const os = require("os");
 
 // Standard exit codes
 const EXIT_SUCCESS = 0;
@@ -19,6 +19,11 @@ const EXIT_COMMAND_NOT_FOUND = 127;
 async function main() {
   try {
     const [toolName, rawData] = parseArgv("run-tool.js");
+    if (!/^[A-Za-z0-9_-]+$/.test(toolName)) {
+      const err = new Error("Invalid tool name");
+      err.code = EXIT_INVALID_INPUT;
+      throw err;
+    }
     const toolData = parseRawData(rawData);
 
     const rootDir = path.resolve(__dirname, "..");
@@ -28,7 +33,7 @@ async function main() {
     await run(toolName, toolPath, "run", toolData);
   } catch (err) {
     console.error(err.message);
-    process.exit(err.code || EXIT_GENERAL_ERROR);
+    process.exit(Number.isInteger(err.code) ? err.code : EXIT_GENERAL_ERROR);
   }
 }
 
@@ -64,9 +69,11 @@ function parseRawData(data) {
     throw err;
   }
   try {
-    return JSON.parse(data);
+    const parsed = JSON.parse(data);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Expected a JSON object");
+    return parsed;
   } catch {
-    const err = new Error("Invalid JSON data");
+    const err = new Error("Invalid JSON object");
     err.code = EXIT_INVALID_INPUT;
     throw err;
   }
@@ -98,16 +105,15 @@ async function loadEnv(filePath) {
       continue;
     }
 
-    const [key, ...valueParts] = line.split("=");
-    const envName = key.trim();
+    const separator = line.indexOf("=");
+    if (separator < 0) continue;
+    let envName = line.slice(0, separator).trim();
+    if (envName.startsWith("export ")) envName = envName.slice(7).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(envName) || Object.hasOwn(process.env, envName)) continue;
 
-    if (!process.env[envName]) {
-      let envValue = valueParts.join("=").trim();
-      if ((envValue.startsWith('"') && envValue.endsWith('"')) || (envValue.startsWith("'") && envValue.endsWith("'"))) {
-        envValue = envValue.slice(1, -1);
-      }
-      envVars.set(envName, envValue);
-    }
+    let envValue = line.slice(separator + 1).trim();
+    if ((envValue.startsWith('"') && envValue.endsWith('"')) || (envValue.startsWith("'") && envValue.endsWith("'"))) envValue = envValue.slice(1, -1);
+    envVars.set(envName, envValue);
   }
 
   for (const [envName, envValue] of envVars.entries()) {
@@ -116,13 +122,10 @@ async function loadEnv(filePath) {
 }
 
 async function run(toolName, toolPath, toolFunc, toolData) {
-  if (os.platform() === "win32") {
-    toolPath = `file://${toolPath}`;
-  }
-  
+  const moduleUrl = pathToFileURL(toolPath).href;
   let mod;
   try {
-    mod = await import(toolPath);
+    mod = await import(moduleUrl);
   } catch (err) {
     const error = new Error(`Failed to import tool module: ${err.message}`);
     error.code = EXIT_FILE_NOT_FOUND;
@@ -139,8 +142,8 @@ async function run(toolName, toolPath, toolFunc, toolData) {
   try {
     value = await mod[toolFunc](toolData);
   } catch (err) {
-    // Propagate the tool's exit code if available
-    if (err.code) {
+    // Propagate numeric exit codes without treating error-code strings as statuses.
+    if (Number.isInteger(err.code)) {
       process.exit(err.code);
     }
     throw err;
@@ -168,8 +171,9 @@ async function returnToLLM(value) {
     const proto = Object.prototype.toString.call(value);
     if (proto === "[object Object]" || proto === "[object Array]") {
       const valueStr = JSON.stringify(value, null, 2);
-      require("assert").deepStrictEqual(value, JSON.parse(valueStr));
-      await write(valueStr);
+      if (valueStr !== undefined) {
+        await write(valueStr);
+      }
     }
   }
 }

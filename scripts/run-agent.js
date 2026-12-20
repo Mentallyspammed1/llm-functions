@@ -3,11 +3,12 @@
 // Usage: ./run-agent.js <agent-name> <agent-func> <agent-data>
 
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { readFile, writeFile } = require("fs/promises");
-const os = require("os");
 
 async function main() {
   const [agentName, agentFunc, rawData] = parseArgv("run-agent.js");
+  if (!/^[A-Za-z0-9_-]+$/.test(agentName) || !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(agentFunc)) throw new Error("Invalid agent or action name");
   const agentData = parseRawData(rawData);
 
   const rootDir = path.resolve(__dirname, "..");
@@ -49,9 +50,11 @@ function parseRawData(data) {
     throw new Error("No JSON data");
   }
   try {
-    return JSON.parse(data);
+    const parsed = JSON.parse(data);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Expected a JSON object");
+    return parsed;
   } catch {
-    throw new Error("Invalid JSON data");
+    throw new Error("Invalid JSON object");
   }
 }
 
@@ -88,16 +91,14 @@ async function loadEnv(filePath) {
       continue;
     }
 
-    const [key, ...valueParts] = line.split("=");
-    const envName = key.trim();
-
-    if (!process.env[envName]) {
-      let envValue = valueParts.join("=").trim();
-      if ((envValue.startsWith('"') && envValue.endsWith('"')) || (envValue.startsWith("'") && envValue.endsWith("'"))) {
-        envValue = envValue.slice(1, -1);
-      }
-      envVars.set(envName, envValue);
-    }
+    const separator = line.indexOf("=");
+    if (separator < 0) continue;
+    let envName = line.slice(0, separator).trim();
+    if (envName.startsWith("export ")) envName = envName.slice(7).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(envName) || Object.hasOwn(process.env, envName)) continue;
+    let envValue = line.slice(separator + 1).trim();
+    if ((envValue.startsWith('"') && envValue.endsWith('"')) || (envValue.startsWith("'") && envValue.endsWith("'"))) envValue = envValue.slice(1, -1);
+    envVars.set(envName, envValue);
   }
 
   for (const [envName, envValue] of envVars.entries()) {
@@ -106,10 +107,7 @@ async function loadEnv(filePath) {
 }
 
 async function run(agentName, agentPath, agentFunc, agentData) {
-  if (os.platform() === "win32") {
-    agentPath = `file://${agentPath}`;
-  }
-  const mod = await import(agentPath);
+  const mod = await import(pathToFileURL(agentPath).href);
   if (!mod || !mod[agentFunc]) {
     throw new Error(`Not module function '${agentFunc}' at '${agentPath}'`);
   }
@@ -136,8 +134,9 @@ async function returnToLLM(value) {
     const proto = Object.prototype.toString.call(value);
     if (proto === "[object Object]" || proto === "[object Array]") {
       const valueStr = JSON.stringify(value, null, 2);
-      require("assert").deepStrictEqual(value, JSON.parse(valueStr));
-      await write(valueStr);
+      if (valueStr !== undefined) {
+        await write(valueStr);
+      }
     }
   }
 }

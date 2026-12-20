@@ -1,130 +1,79 @@
-# Bybit Terminal Tool
+# Authoring a tool
 
-## Short Description
-Bybit V5 terminal tool – a self-contained client for the Bybit V5 API that bundles order‑book analysis, risk checks, technical indicators, micro‑profit calculators and a unified CLI entry point.
+This guide describes the conventions used by this repository's command-line tools. Keep tool behavior explicit, validate untrusted arguments, use environment variables for credentials, and return a non-zero exit status when an operation fails.
 
-## Long Description
-A self‑contained client for the Bybit V5 API that bundles order‑book analysis, risk checks, technical indicators, micro‑profit calculators and a unified CLI entry point. It provides tools for trading, market‑regime detection, and strategy automation, all accessible via natural‑language prompts.
+## Tool interface
 
-## JSON Parameter Schema
+A tool should document:
+
+- A stable name and one-sentence description.
+- Required and optional arguments, accepted types, defaults, and bounds.
+- Required environment variables and external services.
+- Whether it reads or writes files, makes network requests, or performs other side effects.
+- The result format and failure behavior.
+
+Example JSON Schema:
+
 ```json
 {
-  "name": "bybit_terminal",
-  "description": "Bybit V5 terminal tool",
+  "name": "fetch_status",
+  "description": "Fetch a status document from a public endpoint.",
   "parameters": {
     "type": "object",
     "properties": {
-      "action": {
+      "url": {
         "type": "string",
-        "description": "Operation name (e.g., place_order, calculate_all_indicators)"
+        "format": "uri",
+        "description": "HTTP(S) endpoint to query"
       },
-      "symbol": {
-        "type": "string",
-        "description": "Trading pair, e.g., BTCUSD"
-      },
-      "side": {
-        "type": "string",
-        "enum": ["Buy", "Sell"],
-        "description": "Order side"
-      },
-      "qty": {
-        "type": "number",
-        "description": "Quantity"
-      },
-      "price": {
-        "type": "number",
-        "description": "Limit price (optional)"
-      },
-      "stop_loss": {
-        "type": "number",
-        "description": "Stop‑loss price (optional)"
-      },
-      "take_profit": {
-        "type": "number",
-        "description": "Take‑profit price (optional)"
-      },
-      "category": {
-        "type": "string",
-        "enum": ["linear", "inverse"],
-        "default": "linear",
-        "description": "Product category"
-      },
-      "interval": {
-        "type": "string",
-        "default": "60",
-        "description": "Kline interval for indicators"
-      },
-      "depth": {
+      "timeout_seconds": {
         "type": "integer",
-        "default": 50,
-        "description": "Order‑book depth"
-      },
-      "kwargs": {
-        "type": "object",
-        "description": "Extra action‑specific arguments"
+        "minimum": 1,
+        "maximum": 30,
+        "default": 10
       }
     },
-    "required": ["action"]
+    "required": ["url"],
+    "additionalProperties": false
   }
 }
 ```
 
-## Defining the Tool – Language Conventions
+## Language conventions
+
 ### Bash
-Use `# @describe`, `# @option`, and `# @flag` comments to declare options.
+
+Use a portable shebang (`#!/usr/bin/env bash`), enable strict mode (`set -euo pipefail`), quote variables, and declare arguments with `# @describe`, `# @option`, and `# @flag` comments where argc integration is used. Avoid `eval`; do not interpolate user input into shell commands.
 
 ### JavaScript
-Use JSDoc `@typedef` and `@property` tags.
+
+Use JSDoc to document inputs and outputs. Validate arguments at the boundary, use `execFile` with an argument array rather than shell command strings, set request timeouts and response-size limits, and keep credentials in ignored environment files.
 
 ### Python
-Use type hints and a docstring with `Optional` markers.
 
-## Quick‑Start Helpers
-- `argc create@tool bybit_terminal.py`
-- `aichat -f docs/tool.md <<'EOF'`
-  `create tools/bybit_terminal.py`
-  `description: Bybit V5 terminal tool`
-  `parameters:`
-  `  action (required): Operation name`
-  `  symbol (required): Trading pair`
-  `  side (required): Buy|Sell`
-  `  qty (required): Quantity`
-  `  price?: Limit price`
-  `  stop_loss?: Stop‑loss price`
-  `  take_profit?: Take‑profit price`
-  `  category?: linear|inverse`
-  `  interval?: Kline interval`
-  `  depth?: Order‑book depth`
-  `  **kwargs: Extra args`
-  `EOF`
+Use type hints and a descriptive docstring. Parse CLI arguments with `argparse`, validate paths and network destinations, use `subprocess.run` with an argument list and timeout, and report errors on stderr with a non-zero exit code.
 
-## Tool Output
-Write results to `$LLM_OUTPUT` or `stdout`. Use `LLM_OUTPUT_COLOR=1` for colourised output.
+## Runtime output
 
-## Typical File Layout
-```
+Write machine-readable results to stdout (or the configured `$LLM_OUTPUT` path where applicable) and diagnostics to stderr. Avoid color or progress output when stdout is being consumed by an LLM. Never print API tokens or other secrets.
+
+## Layout
+
+A tool may be a single executable file under `tools/`, or a directory for a multi-file implementation:
+
+```text
 tools/
-└─ bybit_terminal/
-   ├─ bybit_terminal.py
-   └─ README.md
+├── fetch_status.py
+└── catalog/
+    ├── catalog.py
+    └── README.md
 ```
 
-## Example Usage (Python)
-```python
-from bybit_terminal import run
+## Testing checklist
 
-result = run(
-    action="place_order",
-    symbol="BTCUSD",
-    side="Buy",
-    qty=0.001,
-    price=25000,
-    stop_loss=24500,
-    take_profit=26000,
-)
-print(result)
-```
-
----  
-
-Replace placeholders with concrete values for your implementation.
+1. `--help` succeeds and documents every argument.
+2. Invalid input is rejected without side effects.
+3. Network calls use explicit timeouts and bound response sizes.
+4. Paths remain inside the intended working directory or sandbox.
+5. Secrets are read from environment variables and never included in output.
+6. Offline unit tests cover success, provider errors, malformed responses, and edge cases.

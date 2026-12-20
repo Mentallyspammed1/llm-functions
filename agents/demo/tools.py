@@ -1,10 +1,13 @@
-import urllib.request
+"""Offline demo action that reports the local Python runtime."""
+
+import platform
+import sys
 
 
-def get_ipinfo():
-    """
-    Get the ip info
-    """
-    with urllib.request.urlopen("https://api.ipify.org") as response:
-        data = response.read()
-        return data.decode("utf-8")
+def get_runtime_info():
+    """Return Python version and host platform without making network calls."""
+    return {
+        "python": sys.version.split()[0],
+        "platform": platform.system(),
+        "architecture": platform.machine(),
+    }

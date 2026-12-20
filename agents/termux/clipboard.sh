@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # clipboard.sh - Get or set system clipboard
 # Requires: termux-api (termux-clipboard-get, termux-clipboard-set)
 

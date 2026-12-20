@@ -1,0 +1,23 @@
+{
+  "name": "llm-functions-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone MCP server with authenticated HTTP transport, sandboxed filesystem access, and provider-backed tools.",
+  "type": "module",
+  "main": "mcp-server.js",
+  "scripts": {
+    "start": "node mcp-server.js",
+    "dev": "node --watch mcp-server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "node-fetch": "^3.3.2",
+    "zod": "^3.25.76"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

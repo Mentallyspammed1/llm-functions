@@ -1,12 +1,11 @@
-#!/data/data/com.termux/files/usr/bin/env bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
 # @env LLM_OUTPUT=/dev/fd/1 The output path
 
-# @cmd Get the ip info
-get_ipinfo() {
-    curl -fsSL https://api.ipify.org > "$LLM_OUTPUT"
+# @cmd Get local runtime information (offline)
+get_runtime_info() {
+    uname -a > "$LLM_OUTPUT"
 }
 
-# See more details at https://github.com/sigoden/argc
 eval "$(argc --argc-eval "$0" "$@")"

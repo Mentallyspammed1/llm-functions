@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # agents/memory/tools.sh
 
 # @cmd Store conversation context in memory
@@ -44,7 +44,7 @@ memory_retrieve() {
     done
     
     # Combine, deduplicate, and limit results
-    echo "$results" | jq -s 'flatten | unique_by(.key) | sort_by(.timestamp) | reverse | .[0:'$limit']' >>> "$LLM_OUTPUT"1
+    echo "$results" | jq -s 'flatten | unique_by(.key) | sort_by(.timestamp) | reverse | .[0:'$limit']' > "$LLM_OUTPUT"
 }
 
 # @cmd Summarize recent conversation memories
@@ -66,9 +66,9 @@ memory_summarize() {
     # Generate summary using AIChat
     if [[ "$recent_memories" != "[]" ]]; then
         echo "$recent_memories" | jq -r '.value' | \
-        aichat -m "${AICHAT_MODEL:-gpt-4o}" "Summarize these conversation points: $(cat -)" >>> "$LLM_OUTPUT"1
+        aichat -m "${AICHAT_MODEL:-gpt-4o}" "Summarize these conversation points: $(cat -)" > "$LLM_OUTPUT"
     else
-        echo "No recent memories to summarize" >>> "$LLM_OUTPUT"1
+        echo "No recent memories to summarize" > "$LLM_OUTPUT"
     fi
 }
 
@@ -86,7 +86,7 @@ memory_cleanup() {
         fi
     done
     
-    echo "Cleaned up memories older than $days days" >>> "$LLM_OUTPUT"1
+    echo "Cleaned up memories older than $days days" > "$LLM_OUTPUT"
 }
 
 # Handle argc

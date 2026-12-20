@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # @describe Send files via Telegram.
 # @arg file_path! Path to the file to send.
 # @arg caption Optional caption.

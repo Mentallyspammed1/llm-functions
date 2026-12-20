@@ -108,21 +108,29 @@ build@tool() {
 # @arg tools*[`_choice_tool`] The tool filenames
 build-bin@tool() {
     mkdir -p "$BIN_DIR"
+    names=()
     if [[ "${#argc_tools[@]}" -gt 0 ]]; then
-        names=("${argc_tools[@]}" )
+        names=("${argc_tools[@]}")
     elif [[ -f "$argc_names_file" ]]; then
-        names=($(cat "$argc_names_file" | grep -v '^#'))
-        if [[ "${#names[@]}" -gt 0 ]]; then
-            (cd "$BIN_DIR" && rm -rf "${names[@]}")
-        fi
+        while IFS= read -r name || [[ -n "$name" ]]; do
+            name="${name%$'\r'}"
+            [[ "$name" =~ ^[[:space:]]*(#|$) ]] && continue
+            names+=("$name")
+        done < "$argc_names_file"
     fi
-    if [[ -z "$names" ]]; then
+    if [[ "${#names[@]}" -eq 0 ]]; then
         _die "error: no tools provided. '$argc_names_file' is missing. please create it and add some tools."
     fi
     not_found_tools=()
     for name in "${names[@]}"; do
+        if [[ ! "$name" =~ ^[A-Za-z0-9_.-]+$ || "$name" == .* ]]; then
+            _die "error: invalid tool filename: $name"
+        fi
         basename="${name%.*}"
         lang="${name##*.}"
+        if [[ "$lang" != "sh" && "$lang" != "js" && "$lang" != "py" ]]; then
+            _die "error: unsupported tool extension: $name"
+        fi
         tool_path="tools/$name"
         if [[  -f "$tool_path" ]]; then
             if _is_win; then
@@ -135,7 +143,7 @@ build-bin@tool() {
                     _build_py_shim tool $lang > "$bin_file"
                     chmod +x "$bin_file"
                 else
-                    ln -s -f "$PWD/scripts/run-tool.$lang" "$bin_file"
+                    ln -s -f "../scripts/run-tool.$lang" "$bin_file"
                 fi
             fi
             echo "Build bin/$basename"
@@ -154,19 +162,30 @@ build-bin@tool() {
 # @option --declarations-file=functions.json <FILE> Path to a json file to save function declarations
 # @arg tools*[`_choice_tool`] The tool filenames
 build-declarations@tool() {
+    names=()
     if [[ "${#argc_tools[@]}" -gt 0 ]]; then
-        names=("${argc_tools[@]}" )
+        names=("${argc_tools[@]}")
     elif [[ -f "$argc_names_file" ]]; then
-        names=($(cat "$argc_names_file" | grep -v '^#'))
+        while IFS= read -r name || [[ -n "$name" ]]; do
+            name="${name%$'\r'}"
+            [[ "$name" =~ ^[[:space:]]*(#|$) ]] && continue
+            names+=("$name")
+        done < "$argc_names_file"
     fi
-    if [[ -z "$names" ]]; then
+    if [[ "${#names[@]}" -eq 0 ]]; then
         _die "error: no tools provided. '$argc_names_file' is missing. please create it and add some tools."
     fi
     json_list=()
     not_found_tools=()
     build_failed_tools=()
     for name in "${names[@]}"; do
+        if [[ ! "$name" =~ ^[A-Za-z0-9_.-]+$ || "$name" == .* ]]; then
+            _die "error: invalid tool filename: $name"
+        fi
         lang="${name##*.}"
+        if [[ "$lang" != "sh" && "$lang" != "js" && "$lang" != "py" ]]; then
+            _die "error: unsupported tool extension: $name"
+        fi
         tool_path="tools/$name"
         if [[ ! -f "$tool_path" ]]; then
             not_found_tools+=("$name")
@@ -227,19 +246,24 @@ build@agent() {
 # @arg agents*[`_choice_agent`] The agent names
 build-bin@agent() {
     mkdir -p "$BIN_DIR"
+    names=()
     if [[ "${#argc_agents[@]}" -gt 0 ]]; then
-        names=("${argc_agents[@]}" )
+        names=("${argc_agents[@]}")
     elif [[ -f "$argc_names_file" ]]; then
-        names=($(cat "$argc_names_file" | grep -v '^#'))
-        if [[ "${#names[@]}" -gt 0 ]]; then
-            (cd "$BIN_DIR" && rm -rf "${names[@]}")
-        fi
+        while IFS= read -r name || [[ -n "$name" ]]; do
+            name="${name%$'\r'}"
+            [[ "$name" =~ ^[[:space:]]*(#|$) ]] && continue
+            names+=("$name")
+        done < "$argc_names_file"
     fi
-    if [[ -z "$names" ]]; then
+    if [[ "${#names[@]}" -eq 0 ]]; then
         _die "error: no agents provided. '$argc_names_file' is missing. please create it and add some agents."
     fi
     not_found_agents=()
     for name in "${names[@]}"; do
+        if [[ ! "$name" =~ ^[A-Za-z0-9_.-]+$ || "$name" == .* ]]; then
+            _die "error: invalid agent name: $name"
+        fi
         agent_dir="agents/$name"
         found=false
         for item in "${LANG_CMDS[@]}"; do
@@ -257,7 +281,7 @@ build-bin@agent() {
                         _build_py_shim agent $lang > "$bin_file"
                         chmod +x "$bin_file"
                     else
-                        ln -s -f "$PWD/scripts/run-agent.$lang" "$bin_file"
+                        ln -s -f "../scripts/run-agent.$lang" "$bin_file"
                     fi
                 fi
                 echo "Build bin/$name"
@@ -282,18 +306,26 @@ build-bin@agent() {
 # @option --names-file=agents.txt Path to a file containing agent dirs, one per line.
 # @arg agents*[`_choice_agent`] The tool filenames
 build-declarations@agent() {
+    names=()
     if [[ "${#argc_agents[@]}" -gt 0 ]]; then
-        names=("${argc_agents[@]}" )
+        names=("${argc_agents[@]}")
     elif [[ -f "$argc_names_file" ]]; then
-        names=($(cat "$argc_names_file" | grep -v '^#'))
+        while IFS= read -r name || [[ -n "$name" ]]; do
+            name="${name%$'\r'}"
+            [[ "$name" =~ ^[[:space:]]*(#|$) ]] && continue
+            names+=("$name")
+        done < "$argc_names_file"
     fi
-    if [[ -z "$names" ]]; then
+    if [[ "${#names[@]}" -eq 0 ]]; then
         _die "error: no agents provided. '$argc_names_file' is missing. please create it and add some agents."
     fi
     not_found_agents=()
     build_failed_agents=()
     exist_tools="$(ls -1 tools)"
     for name in "${names[@]}"; do
+        if [[ ! "$name" =~ ^[A-Za-z0-9_.-]+$ || "$name" == .* ]]; then
+            _die "error: invalid agent name: $name"
+        fi
         agent_dir="agents/$name"
         declarations_file="$agent_dir/functions.json"
         tool_names_file="$agent_dir/tools.txt"
@@ -514,7 +546,7 @@ test@agent() {
 # @alias agent:test-demo
 test-demo@agent() {
     echo "---- Test demo agent ---"
-    args=(demo get_ipinfo '{}')
+    args=(demo get_runtime_info '{}')
     argc run@agent "${args[@]}"
     for item in "${LANG_CMDS[@]}"; do
         cmd="${item#*:}"
@@ -529,25 +561,43 @@ test-demo@agent() {
     done
 }
 
-# @cmd Clean the project
+# @cmd Clean generated project launchers and declarations
 clean() {
     clean@tool
     clean@agent
-    rm -rf "$BIN_DIR/"*
+    for entry in "$BIN_DIR"/*; do
+        [[ -e "$entry" || -L "$entry" ]] || continue
+        [[ -d "$entry" && ! -L "$entry" ]] && continue
+        rm -f -- "$entry"
+    done
 }
 
-# @cmd Clean tools
+# @cmd Clean generated tool launchers and declarations
 # @alias tool:clean
 clean@tool() {
-    _choice_tool | sed -E 's/\.([a-z]+)$//' |  xargs -I{} rm -rf "$BIN_DIR/{}"
-    rm -rf functions.json
+    mkdir -p "$BIN_DIR"
+    for source in tools/*; do
+        [[ -f "$source" || -L "$source" ]] || continue
+        filename="${source##*/}"
+        extension="${filename##*.}"
+        [[ "$extension" == "sh" || "$extension" == "js" || "$extension" == "py" ]] || continue
+        tool_name="${filename%.*}"
+        [[ "$tool_name" =~ ^[A-Za-z0-9_.-]+$ && "$tool_name" != .* ]] || continue
+        rm -f -- "$BIN_DIR/$tool_name" "$BIN_DIR/$tool_name.cmd"
+    done
+    rm -f -- functions.json
 }
 
-# @cmd Clean agents
+# @cmd Clean generated agent launchers and declarations
 # @alias agent:clean
 clean@agent() {
-    _choice_agent | xargs -I{} rm -rf "$BIN_DIR/{}"
-    _choice_agent | xargs -I{} rm -rf agents/{}/functions.json
+    mkdir -p "$BIN_DIR"
+    for agent_dir in agents/*; do
+        [[ -d "$agent_dir" && ! -L "$agent_dir" ]] || continue
+        agent_name="${agent_dir##*/}"
+        [[ "$agent_name" =~ ^[A-Za-z0-9_.-]+$ && "$agent_name" != .* ]] || continue
+        rm -f -- "$BIN_DIR/$agent_name" "$BIN_DIR/$agent_name.cmd" "$agent_dir/functions.json"
+    done
 }
 
 # @cmd Link a tool as web_search tool
@@ -648,10 +698,10 @@ _build_win_shim() {
     if [[ "$lang" == "sh" ]]; then
         run="\"$(argc --argc-shell-path)\" --noprofile --norc"
     else
-        if [[ "$cmd" == "python" && -d "$VENV_DIR" ]]; then
-            run="call \"$(_normalize_path "$PWD/$VENV_DIR/Scripts/activate.bat")\" && python"
+        if [[ "$lang" == "py" && -d "$VENV_DIR" ]]; then
+            run='call "%script_dir%.venv\Scripts\activate.bat" && python'
         else
-            run="\"$(_normalize_path "$(which $cmd)")\""
+            run="$cmd"
         fi
     fi
     cat <<-EOF
@@ -668,18 +718,17 @@ EOF
 
 _build_py_shim() {
     kind="$1"
-    lang="$2"
-    local bash_path
-    bash_path="$(command -v bash 2>/dev/null || echo "/bin/bash")"
     cat <<-EOF
-#!${bash_path}
+#!/usr/bin/env bash
 set -e
 
-if [[ -f "$PWD/$VENV_DIR/bin/activate" ]]; then
-    source "$PWD/$VENV_DIR/bin/activate"
+bin_dir="\$(cd -- "\$(dirname -- "\$0")" && pwd)"
+root_dir="\$(cd -- "\$bin_dir/.." && pwd)"
+if [[ -f "\$root_dir/$VENV_DIR/bin/activate" ]]; then
+    source "\$root_dir/$VENV_DIR/bin/activate"
 fi
 
-python "$PWD/scripts/run-${kind}.py" "\$(basename "\$0")" "\$@"
+python "\$root_dir/scripts/run-${kind}.py" "\$(basename "\$0")" "\$@"
 EOF
 }
 
@@ -709,15 +758,26 @@ _check_envs() {
 }
 
 _link_tool() {
-    from="$1"
-    to="$2.${1##*.}"
-    rm -rf tools/$to
-    if _is_win; then
-        (cd tools && cp -f $from $to)
-    else
-        (cd tools && ln -s $from $to)
+    from="${1:-}"
+    to_name="${2:-}"
+    extension="${from##*.}"
+    if [[ "$from" != "${from##*/}" || ! "$from" =~ ^[A-Za-z0-9_.-]+\.(sh|js|py)$ ]]; then
+        _die "error: source must be a tool filename in tools/"
     fi
-    (cd tools && ls -l $to)
+    if [[ "$to_name" != "web_search" && "$to_name" != "code_interpreter" ]]; then
+        _die "error: invalid generated tool name"
+    fi
+    to="$to_name.$extension"
+    if [[ "$from" == "$to" ]]; then
+        _die "error: source and generated tool names must differ"
+    fi
+    if [[ ! -f "tools/$from" ]]; then _die "error: tool not found: $from"; fi
+    if _is_win; then
+        cp -f -- "tools/$from" "tools/$to"
+    else
+        ln -s -f -- "$from" "tools/$to"
+    fi
+    ls -l -- "tools/$to"
 }
 
 _ask_json_data() {

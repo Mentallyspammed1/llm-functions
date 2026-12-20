@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 # tools/web_search_google.sh
 # shellcheck disable=SC2034,SC2154
 

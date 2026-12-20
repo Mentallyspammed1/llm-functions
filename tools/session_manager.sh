@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/env bash
+#!/usr/bin/env bash
 set -eo pipefail
 
 # @describe Manage AIChat sessions with persistent context (tool-based)

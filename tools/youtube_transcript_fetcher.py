@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+"""YouTube Transcript Fetcher tool."""
+from __future__ import annotations
+
 # BEGIN HUMAN READABLE UI PATCH
 import json, sys
 def _print_human_readable_ui(res):
@@ -17,8 +20,7 @@ def _print_human_readable_ui(res):
             print(f'!!! Error: {err}', file=sys.stderr)
 # END HUMAN READABLE UI PATCH
 
-"""YouTube Transcript Fetcher tool."""
-from __future__ import annotations
+
 from typing import Any
 import argparse
 import sys
