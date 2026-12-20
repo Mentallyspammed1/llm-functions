@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
 
-if [[ -f "/data/data/com.termux/files/home/.config/aichat/llm-functions/.venv/bin/activate" ]]; then
-    source "/data/data/com.termux/files/home/.config/aichat/llm-functions/.venv/bin/activate"
+bin_dir="$(cd -- "$(dirname -- "$0")" && pwd)"
+root_dir="$(cd -- "$bin_dir/.." && pwd)"
+if [[ -f "$root_dir/.venv/bin/activate" ]]; then
+    source "$root_dir/.venv/bin/activate"
 fi
 
-python "/data/data/com.termux/files/home/.config/aichat/llm-functions/scripts/run-tool.py" "$(basename "$0")" "$@"
+python "$root_dir/scripts/run-tool.py" "$(basename "$0")" "$@"
